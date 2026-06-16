@@ -2,20 +2,24 @@
 
 ## Context
 
-A web app for groups (family, friends) to play a shared horse racing betting game together. One person acts as host and controls the pace: loading real historical races, opening betting, and starting the race animation. Everyone else places bets with fake money, watches the animated race, and competes on a leaderboard across a session of races. No real money is ever involved.
+A web app for groups (family, friends) to play a shared horse racing betting game together. One person acts as Host and controls the pace: generating a race, opening betting, and starting the race animation. Everyone else places bets with fake money (displayed in £), watches the animated race, and competes on a leaderboard across a fixed number of races. No real money is ever involved. Onboarding makes this explicit.
 
 **Phase 1 scope (this plan):**
 - Accounts (register/login, no persistent history yet)
-- Host-controlled game sessions with a room code
-- Real historical race data from a horse racing API
-- Win + Place betting
-- Animated race on screen (CSS-based, driven by real historical result)
-- Running leaderboard across races
+- Host-controlled Games with a join code
+- Fully simulated races (no external API): generated horse names, weighted random odds, weighted random outcome
+- Each-way betting (one bet per Player per Race, min £10)
+- Horizontal track animation with live commentary feed
+- Auto-closing Betting Window (closes when all Players have bet or passed)
+- Running leaderboard after every Race, plus on-demand
+- Winner announcement with confetti at Game end
 
 **Deferred to later phases:**
 - Lifetime stats and full session history
 - Multiple bet types (exacta, trifecta, etc.)
 - Custom theming / branding
+
+**Domain language:** See `CONTEXT.md` for canonical terms. See `docs/adr/` for architectural decisions.
 
 ---
 
@@ -27,9 +31,10 @@ A web app for groups (family, friends) to play a shared horse racing betting gam
 | Database | Neon (PostgreSQL via Vercel Marketplace) | Managed, serverless-friendly |
 | ORM | Prisma | Works natively with Neon |
 | Auth | NextAuth.js (credentials provider) | Simple email+password for Phase 1 |
-| Real-time | Pusher Channels | Easiest WebSocket solution for Vercel; free tier covers 10 concurrent players comfortably |
-| Race data | The Racing API (theracingapi.com) | UK/Ireland historical race data with horses, odds, and results. Verify API access and pricing before committing. |
+| Real-time | Pusher Channels | Easiest WebSocket solution for Vercel; free tier covers 10 concurrent Players comfortably |
 | Styling | Tailwind CSS | Fast, clean, no setup friction |
+
+No external race data API. Races are fully simulated by the application (see ADR 0001).
 
 ---
 
@@ -42,64 +47,63 @@ model User {
   name         String
   passwordHash String
   createdAt    DateTime        @default(now())
-  sessions     SessionPlayer[]
-  hostedGames  GameSession[]
+  gamePlayers  GamePlayer[]
+  hostedGames  Game[]
 }
 
-model GameSession {
-  id             String          @id @default(cuid())
-  code           String          @unique  // e.g. "XMAS42"
+model Game {
+  id             String       @id @default(cuid())
+  code           String       @unique   // e.g. "XMAS42" — 6 uppercase alphanumeric
   hostId         String
-  host           User            @relation(fields: [hostId], references: [id])
-  status         SessionStatus   @default(LOBBY)
-  startingMoney  Int             @default(1000)
-  createdAt      DateTime        @default(now())
-  players        SessionPlayer[]
+  host           User         @relation(fields: [hostId], references: [id])
+  status         GameStatus   @default(LOBBY)
+  raceCount      Int          @default(6)
+  startingMoney  Int          @default(1000)
+  bailoutEnabled Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  players        GamePlayer[]
   races          Race[]
 }
 
-model SessionPlayer {
-  id            String      @id @default(cuid())
-  sessionId     String
-  session       GameSession @relation(fields: [sessionId], references: [id])
-  userId        String
-  user          User        @relation(fields: [userId], references: [id])
-  currentMoney  Int
-  joinedAt      DateTime    @default(now())
-  bets          Bet[]
+model GamePlayer {
+  id           String   @id @default(cuid())
+  gameId       String
+  game         Game     @relation(fields: [gameId], references: [id])
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  balance      Int      // starts at game.startingMoney
+  joinedAt     DateTime @default(now())
+  bets         Bet[]
 }
 
 model Race {
-  id          String      @id @default(cuid())
-  sessionId   String
-  session     GameSession @relation(fields: [sessionId], references: [id])
+  id          String     @id @default(cuid())
+  gameId      String
+  game        Game       @relation(fields: [gameId], references: [id])
   raceNumber  Int
-  apiRaceId   String      // ID from The Racing API
-  raceName    String
-  venue       String
-  horses      Json        // Array of { id, name, number, odds, finishPosition }
-  status      RaceStatus  @default(LOADING)
+  horses      Json       // Array of { id, name, colour, odds: string, finishPosition: number }
+  status      RaceStatus @default(PENDING)
   startedAt   DateTime?
   completedAt DateTime?
   bets        Bet[]
 }
 
 model Bet {
-  id              String        @id @default(cuid())
-  raceId          String
-  race            Race          @relation(fields: [raceId], references: [id])
-  sessionPlayerId String
-  player          SessionPlayer @relation(fields: [sessionPlayerId], references: [id])
-  horseId         String
-  betType         BetType       // WIN or PLACE
-  amount          Int
-  payout          Int?          // null until settled
-  settled         Boolean       @default(false)
+  id           String     @id @default(cuid())
+  raceId       String
+  race         Race       @relation(fields: [raceId], references: [id])
+  gamePlayerId String
+  player       GamePlayer @relation(fields: [gamePlayerId], references: [id])
+  horseId      String
+  stake        Int        // total each-way stake; split internally (half win, half place)
+  winPayout    Int?       // null until settled
+  placePayout  Int?       // null until settled
+  passed       Boolean    @default(false)  // true if Player chose to skip this Race
+  settled      Boolean    @default(false)
 }
 
-enum SessionStatus { LOBBY ACTIVE COMPLETE }
-enum RaceStatus    { LOADING BETTING_OPEN BETTING_CLOSED RACING RESULTS COMPLETE }
-enum BetType       { WIN PLACE }
+enum GameStatus { LOBBY ACTIVE COMPLETE }
+enum RaceStatus { PENDING BETTING_OPEN BETTING_CLOSED RACING RESULTS COMPLETE }
 ```
 
 ---
@@ -108,70 +112,76 @@ enum BetType       { WIN PLACE }
 
 | Route | Who sees it | Purpose |
 |---|---|---|
-| `/` | Everyone | Landing: login / register / join or create game |
+| `/` | Everyone | Landing: create or join a Game, or log in |
 | `/auth/register` | New users | Register |
 | `/auth/login` | Returning users | Login |
-| `/game/new` | Host | Create a session, see the generated room code |
-| `/game/join` | Players | Enter a room code to join |
-| `/game/[code]` | All players + host | Single page, renders different UI based on current game state |
+| `/game/new` | Host | Configure and create a Game, receive join code |
+| `/game/join` | Players | Enter a join code |
+| `/game/[code]` | All Players + Host | Single page, state-driven UI |
 
-The `/game/[code]` page is the heart of the app. It listens on a Pusher channel and renders one of several "panels" depending on the session's current state:
+The `/game/[code]` page drives the entire experience. It subscribes to a Pusher channel and renders one panel at a time based on Game/Race state:
 
-1. **Lobby panel**: shows who has joined, host sees a "Start Game" button
-2. **Race info panel**: host has loaded a race, shows horses and odds, host opens betting
-3. **Betting panel**: timer (or host-controlled), players place win/place bets
-4. **Race animation panel**: animated horses on a track, countdown then go
-5. **Results panel**: finishing order, individual payouts, money updated
-6. **Leaderboard panel**: running totals across all races so far, host clicks "Next Race"
-7. **Final leaderboard panel**: session complete, winner declared
+1. **Lobby panel**: who has joined (live list), Host sees "Start Game" button
+2. **Betting panel**: race card with horse names and odds, each-way stake input, Pass option. Shows tick next to each Player's name as they bet (not the bet details). Auto-advances when all Players have bet or passed; Host can force-close.
+3. **Race panel**: horizontal 8-lane track animation + live commentary feed. Shared screen optimised.
+4. **Results panel**: finishing order, individual payouts, Balance changes
+5. **Leaderboard panel**: all Players ranked by Balance with change from last Race. Host advances to next Race.
+6. **Winner panel**: full-screen winner announcement with confetti, then transitions to final standings
+
+Leaderboard is also accessible at any time via a persistent button overlay.
 
 ---
 
 ## Real-Time Events (Pusher)
 
-Channel: `game-{sessionCode}`
+Channel: `game-{code}`
 
-| Event | Triggered by | Payload | Effect |
-|---|---|---|---|
-| `player-joined` | Server (on join) | `{ name, playerId }` | Lobby updates |
-| `race-loaded` | Host action | `{ race: { name, venue, horses, odds } }` | All clients show race info panel |
-| `betting-opened` | Host action | — | Betting UI enabled |
-| `betting-closed` | Host action | — | Bets locked |
-| `race-started` | Host action | `{ horseSpeeds }` | Animation begins |
-| `race-completed` | Server (after animation) | `{ results, payouts }` | Results panel |
-| `leaderboard-updated` | Server | `{ players: [{ name, money }] }` | Leaderboard panel |
-| `game-ended` | Host action | `{ finalStandings }` | Final leaderboard |
+| Event | Triggered by | Payload |
+|---|---|---|
+| `player-joined` | Server | `{ name, playerId }` |
+| `game-started` | Host | `{ raceCount }` |
+| `betting-opened` | Host | `{ race: { id, horses } }` |
+| `player-bet` | Server | `{ playerId }` — tick only, no details |
+| `betting-closed` | Server (auto) or Host override | — |
+| `race-started` | Host | `{ animationData }` — pre-computed speeds so all clients animate identically |
+| `race-completed` | Server | `{ results, payouts }` |
+| `leaderboard-updated` | Server | `{ players: [{ name, balance, change }] }` |
+| `game-ended` | Server (after final Race) | `{ finalStandings, winnerId }` |
 
 ---
 
-## Race Animation
+## Race Simulation
 
-- CSS-based: horses are `div` elements on a horizontal track
-- Each horse's animation duration is calculated so they finish in the correct historical order
-- Mid-race randomness added (jostling) so the outcome isn't obvious from the start position alone
-- `race-started` event includes pre-calculated speed data so all clients animate identically
-- Horses represented as simple icons (or emoji) for Phase 1
+Each Race is generated server-side at betting-open time:
+
+1. Draw 8 names from the horse name pool (no repeats within the same Game where possible)
+2. Assign each horse a colour for the track
+3. Assign odds using weighted random tiers:
+   - 1 favourite: 2/1 to 4/1
+   - 2-3 contenders: 5/1 to 8/1
+   - Remainder: 10/1 to 25/1
+4. Determine finishing positions using a weighted random algorithm (inverse of odds = weight)
+5. Store `finishPosition` on each horse in the `horses` JSON — revealed to clients only after `race-completed`
+
+The `animationData` in `race-started` contains pre-computed per-horse speed curves so all clients render identically without needing to re-run the simulation.
 
 ---
 
 ## Payout Calculation
 
-**Win bet:** payout = stake × decimal odds (if finishes 1st)
+Always 8 runners. Place terms: top 3 pay at 1/4 win odds.
 
-**Place bet:** payout = stake × ((decimal odds - 1) / 4 + 1) if finishes in the places:
-- 8+ runners: top 3
-- 5-7 runners: top 2
-- Fewer than 5 runners: no place betting offered
+Each-way stake is split in half internally:
+- Half on Win, half on Place
 
----
+**Win half:** returned × decimal win odds if horse finishes 1st
+**Place half:** returned × ((decimal odds - 1) / 4 + 1) if horse finishes 1st, 2nd, or 3rd
 
-## Race Data (The Racing API)
+Example: £100 each-way stake on a horse at 8/1 (decimal 9.0)
+- Win: £50 × 9.0 = £450 if wins
+- Place: £50 × ((9.0 - 1) / 4 + 1) = £50 × 3.0 = £150 if places
 
-- Fetch a list of historical races (endpoint: `/racecards/historical` or similar)
-- Host browses/selects a race from within the app
-- Store horse names, numbers, SP (starting price) odds, and finishing positions
-- Keep the finishing positions hidden from the client until the race is "completed"
-- Verify API availability, free tier limits, and UK historical data depth before starting build
+Bailout: if a Player's Balance reaches £0 after settlement and `bailoutEnabled` is true, credit £50 automatically.
 
 ---
 
@@ -180,23 +190,26 @@ Channel: `game-{sessionCode}`
 1. **Scaffold**: `create-next-app`, install Prisma, NextAuth, Pusher, Tailwind
 2. **Database**: Neon provisioning via Vercel Marketplace, `prisma migrate dev`
 3. **Auth**: Register and login pages with NextAuth credentials provider
-4. **Session management**: Create game, generate code, join game
-5. **Race API integration**: Fetch historical races, host race picker UI
-6. **Betting UI**: Win/Place bet form, validation against current money
-7. **Pusher wiring**: All real-time events connected
-8. **Race animation**: CSS track and horses
-9. **Payouts + leaderboard**: Settle bets after race, update `currentMoney`
-10. **Host control panel**: Overlay controls for host (load race, open bets, start race, next race)
-11. **Polish**: Responsive layout, error states, loading states
+4. **Game management**: Create Game (with config), generate join code, join flow, Lobby panel
+5. **Race simulation engine**: horse name pool, odds generator, outcome algorithm
+6. **Betting panel**: race card UI, each-way stake input, Pass, auto-close logic
+7. **Pusher wiring**: all real-time events connected end-to-end
+8. **Race animation**: 8-lane horizontal CSS track + commentary feed generator
+9. **Payouts + Bailout**: settle Bets after Race, update Balance, apply Bailout if needed
+10. **Leaderboard + Results**: results panel, leaderboard panel, persistent leaderboard button
+11. **Game end**: winner announcement with confetti, final standings
+12. **Host controls**: overlay panel for Host actions (open betting, force-close, start race, next race)
+13. **Polish**: responsive layout (betting on mobile, race on shared screen), error states, onboarding copy
 
 ---
 
 ## Verification
 
-- Register two browser sessions (host + player), create/join game
-- Host loads a race: player sees horses and odds appear in real time
-- Both sessions place bets: money deducted from balance
-- Host starts race: both sessions see the animation simultaneously
-- Winner resolves: payouts credited, leaderboard updates
-- Multiple races: leaderboard accumulates correctly
-- Session end: final standings shown
+- Register two browser sessions (Host + Player), create and join Game
+- Host starts Game: Player sees Lobby transition
+- Betting opens: Player sees race card, places each-way bet, tick appears on Host view
+- Host closes betting early: betting locks for all Players
+- Host starts race: both sessions see animation and commentary simultaneously
+- Race completes: correct payouts applied, Balances updated, leaderboard shown
+- Player goes to £0: Bailout of £50 credited (when enabled)
+- After configured Race count: winner announcement with confetti, final standings
