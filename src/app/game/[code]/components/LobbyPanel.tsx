@@ -68,6 +68,14 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId }: Prop
   return (
     <main className="min-h-screen bg-emerald-950 px-4 py-10">
       <div className="max-w-md mx-auto space-y-6">
+        <div className="flex justify-between items-center">
+          <a href="/lobby" className="text-emerald-400 hover:text-emerald-300 text-sm transition-colors">
+            ← Lobby
+          </a>
+          <a href="/api/auth/signout" className="text-emerald-500 hover:text-emerald-400 text-sm transition-colors">
+            Sign out
+          </a>
+        </div>
 
         {/* Game code */}
         <div className="bg-white/10 rounded-2xl p-6 text-center">
