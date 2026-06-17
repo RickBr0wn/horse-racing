@@ -5,7 +5,7 @@ import { getPusherClient } from "@/lib/pusher-client"
 import { startGameAction } from "../actions"
 import { formatMoney } from "@/lib/format"
 
-type Player = { id: string; name: string }
+type Player = { id: string; userId: string; name: string }
 
 type Props = {
   game: {
@@ -109,7 +109,7 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId }: Prop
                   {player.name[0].toUpperCase()}
                 </div>
                 <span className="text-white text-sm font-medium">{player.name}</span>
-                {player.id === game.hostId && (
+                {player.userId === game.hostId && (
                   <span className="ml-auto text-amber-400 text-xs font-semibold">HOST</span>
                 )}
               </li>

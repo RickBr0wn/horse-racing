@@ -33,7 +33,7 @@ export async function joinGameAction(
   })
 
   await pusher.trigger(`game-${code}`, "player-joined", {
-    player: { id: gamePlayer.id, name: gamePlayer.user.name },
+    player: { id: gamePlayer.id, userId: gamePlayer.userId, name: gamePlayer.user.name },
   })
 
   redirect(`/game/${code}`)

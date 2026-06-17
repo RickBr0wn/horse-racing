@@ -28,7 +28,7 @@ export default async function GamePage({ params }: Props) {
     redirect(`/game/${code}/race`)
   }
 
-  const players = game.players.map((p) => ({ id: p.id, name: p.user.name }))
+  const players = game.players.map((p) => ({ id: p.id, userId: p.userId, name: p.user.name }))
 
   return (
     <LobbyPanel
