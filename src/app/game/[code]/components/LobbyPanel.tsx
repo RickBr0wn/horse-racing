@@ -18,9 +18,10 @@ type Props = {
   }
   initialPlayers: Player[]
   currentUserId: string
+  currentUserName: string
 }
 
-export default function LobbyPanel({ game, initialPlayers, currentUserId }: Props) {
+export default function LobbyPanel({ game, initialPlayers, currentUserId, currentUserName }: Props) {
   const [players, setPlayers] = useState<Player[]>(initialPlayers)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -75,6 +76,11 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId }: Prop
           <a href="/api/auth/signout" className="text-emerald-500 hover:text-emerald-400 text-sm transition-colors">
             Sign out
           </a>
+        </div>
+
+        <div className="text-center">
+          <p className="text-emerald-400 text-xs uppercase tracking-widest mb-1">Signed in as</p>
+          <p className="text-white text-4xl font-bold">{currentUserName}</p>
         </div>
 
         {/* Game code */}

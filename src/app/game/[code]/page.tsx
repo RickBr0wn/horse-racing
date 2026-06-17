@@ -43,6 +43,7 @@ export default async function GamePage({ params }: Props) {
       }}
       initialPlayers={players}
       currentUserId={user.id}
+      currentUserName={user.name}
     />
   )
 }
