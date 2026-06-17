@@ -3,7 +3,12 @@ import { redirect } from "next/navigation"
 import Link from "next/link"
 
 export default async function HomePage() {
-  const session = await auth()
+  let session = null
+  try {
+    session = await auth()
+  } catch {
+    // stale or invalid session cookie — treat as logged out
+  }
 
   if (session) redirect("/lobby")
 

@@ -2,7 +2,12 @@ import { auth } from "@/auth"
 import { redirect } from "next/navigation"
 
 export default async function LobbyPage() {
-  const session = await auth()
+  let session = null
+  try {
+    session = await auth()
+  } catch {
+    // stale cookie — force re-login
+  }
 
   if (!session) redirect("/auth/login")
 
