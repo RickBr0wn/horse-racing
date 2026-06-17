@@ -1,3 +1,5 @@
+@AGENTS.md
+
 # Horse Racing Party Game
 
 A multiplayer horse racing betting game for groups. Players bet fake money (£) on simulated races, controlled by a Host, and compete on a leaderboard across a fixed number of races.

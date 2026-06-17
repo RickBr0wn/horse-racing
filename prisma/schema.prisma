@@ -1,0 +1,88 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  gamePlayers  GamePlayer[]
+  hostedGames  Game[]
+}
+
+model Game {
+  id             String       @id @default(cuid())
+  code           String       @unique
+  hostId         String
+  host           User         @relation(fields: [hostId], references: [id])
+  status         GameStatus   @default(LOBBY)
+  raceCount      Int          @default(6)
+  startingMoney  Int          @default(100000)
+  bailoutEnabled Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  players        GamePlayer[]
+  races          Race[]
+}
+
+model GamePlayer {
+  id       String   @id @default(cuid())
+  gameId   String
+  game     Game     @relation(fields: [gameId], references: [id])
+  userId   String
+  user     User     @relation(fields: [userId], references: [id])
+  balance  Int
+  joinedAt DateTime @default(now())
+  bets     Bet[]
+
+  @@unique([gameId, userId])
+}
+
+model Race {
+  id          String     @id @default(cuid())
+  gameId      String
+  game        Game       @relation(fields: [gameId], references: [id])
+  raceNumber  Int
+  horses      Json
+  status      RaceStatus @default(PENDING)
+  startedAt   DateTime?
+  completedAt DateTime?
+  bets        Bet[]
+}
+
+model Bet {
+  id           String     @id @default(cuid())
+  raceId       String
+  race         Race       @relation(fields: [raceId], references: [id])
+  gamePlayerId String
+  player       GamePlayer @relation(fields: [gamePlayerId], references: [id])
+  horseId      String
+  stake        Int
+  winPayout    Int?
+  placePayout  Int?
+  passed       Boolean    @default(false)
+  settled      Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+enum GameStatus {
+  LOBBY
+  ACTIVE
+  COMPLETE
+}
+
+enum RaceStatus {
+  PENDING
+  BETTING_OPEN
+  BETTING_CLOSED
+  RACING
+  RESULTS
+  COMPLETE
+}
