@@ -1,0 +1,156 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import { getPusherClient } from "@/lib/pusher-client"
+import { startGameAction } from "../actions"
+import { formatMoney } from "@/lib/format"
+
+type Player = { id: string; name: string }
+
+type Props = {
+  game: {
+    id: string
+    code: string
+    raceCount: number
+    startingMoney: number
+    bailoutEnabled: boolean
+    hostId: string
+  }
+  initialPlayers: Player[]
+  currentUserId: string
+}
+
+export default function LobbyPanel({ game, initialPlayers, currentUserId }: Props) {
+  const [players, setPlayers] = useState<Player[]>(initialPlayers)
+  const [starting, setStarting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
+  const isHost = currentUserId === game.hostId
+
+  useEffect(() => {
+    const pusher = getPusherClient()
+    const channel = pusher.subscribe(`game-${game.code}`)
+
+    channel.bind("player-joined", (data: { player: Player }) => {
+      setPlayers((prev) => {
+        if (prev.find((p) => p.id === data.player.id)) return prev
+        return [...prev, data.player]
+      })
+    })
+
+    channel.bind("game-started", () => {
+      window.location.href = `/game/${game.code}/race`
+    })
+
+    return () => {
+      channel.unbind_all()
+      pusher.unsubscribe(`game-${game.code}`)
+    }
+  }, [game.code])
+
+  async function handleStart() {
+    setStarting(true)
+    setError(null)
+    const err = await startGameAction(game.id, game.code)
+    if (err) {
+      setError(err)
+      setStarting(false)
+    }
+  }
+
+  function copyCode() {
+    navigator.clipboard.writeText(game.code)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  return (
+    <main className="min-h-screen bg-emerald-950 px-4 py-10">
+      <div className="max-w-md mx-auto space-y-6">
+
+        {/* Game code */}
+        <div className="bg-white/10 rounded-2xl p-6 text-center">
+          <p className="text-emerald-300 text-sm font-medium mb-2">Share this code</p>
+          <div className="text-5xl font-mono font-bold text-white tracking-widest mb-4">
+            {game.code}
+          </div>
+          <button
+            onClick={copyCode}
+            className="px-4 py-1.5 bg-white/20 hover:bg-white/30 text-white text-sm rounded-lg transition-colors"
+          >
+            {copied ? "Copied!" : "Copy code"}
+          </button>
+        </div>
+
+        {/* Game config */}
+        <div className="grid grid-cols-3 gap-3 text-center">
+          {[
+            { label: "Races", value: game.raceCount },
+            { label: "Starting balance", value: formatMoney(game.startingMoney) },
+            { label: "Bailout", value: game.bailoutEnabled ? "On" : "Off" },
+          ].map(({ label, value }) => (
+            <div key={label} className="bg-white/10 rounded-xl p-3">
+              <p className="text-white font-semibold text-sm">{value}</p>
+              <p className="text-emerald-400 text-xs mt-0.5">{label}</p>
+            </div>
+          ))}
+        </div>
+
+        {/* Player list */}
+        <div className="bg-white/10 rounded-2xl p-5">
+          <p className="text-emerald-300 text-sm font-medium mb-4">
+            Punters ({players.length})
+          </p>
+          <ul className="space-y-2">
+            {players.map((player) => (
+              <li key={player.id} className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-amber-400 flex items-center justify-center text-emerald-950 text-sm font-bold flex-shrink-0">
+                  {player.name[0].toUpperCase()}
+                </div>
+                <span className="text-white text-sm font-medium">{player.name}</span>
+                {player.id === game.hostId && (
+                  <span className="ml-auto text-amber-400 text-xs font-semibold">HOST</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {players.length < 2 && (
+            <p className="mt-4 text-emerald-400 text-xs text-center">
+              Waiting for more players to join...
+            </p>
+          )}
+        </div>
+
+        {/* Host controls */}
+        {isHost && (
+          <div className="space-y-3">
+            {error && (
+              <p className="text-sm text-red-300 bg-red-900/30 border border-red-700 rounded-lg px-4 py-3 text-center">
+                {error}
+              </p>
+            )}
+            <button
+              onClick={handleStart}
+              disabled={starting || players.length < 2}
+              className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+            >
+              {starting ? "Starting..." : "Start Race Night 🏇"}
+            </button>
+            {players.length < 2 && (
+              <p className="text-center text-xs text-emerald-500">
+                Need at least 2 players to start
+              </p>
+            )}
+          </div>
+        )}
+
+        {!isHost && (
+          <p className="text-center text-emerald-400 text-sm">
+            Waiting for the host to start the race night...
+          </p>
+        )}
+      </div>
+    </main>
+  )
+}
