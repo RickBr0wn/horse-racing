@@ -10,14 +10,16 @@ export async function joinGameAction(
   formData: FormData
 ): Promise<string | null> {
   const session = await auth()
-  if (!session?.user?.id) return "You must be signed in."
+  if (!session?.user?.email) return "You must be signed in."
+  const user = await prisma.user.findUnique({ where: { email: session.user.email } })
+  if (!user) return "You must be signed in."
 
   const code = (formData.get("code") as string)?.trim().toUpperCase()
   if (!code || code.length !== 6) return "Please enter a valid 6-character game code."
 
   const game = await prisma.game.findUnique({
     where: { code },
-    include: { players: { where: { userId: session.user.id } } },
+    include: { players: { where: { userId: user.id } } },
   })
 
   if (!game) return "Game not found. Check the code and try again."
@@ -28,7 +30,7 @@ export async function joinGameAction(
   }
 
   const gamePlayer = await prisma.gamePlayer.create({
-    data: { gameId: game.id, userId: session.user.id, balance: game.startingMoney },
+    data: { gameId: game.id, userId: user.id, balance: game.startingMoney },
     include: { user: true },
   })
 

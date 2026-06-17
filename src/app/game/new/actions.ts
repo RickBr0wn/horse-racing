@@ -10,7 +10,9 @@ export async function createGameAction(
   formData: FormData
 ): Promise<string | null> {
   const session = await auth()
-  if (!session?.user?.id) return "You must be signed in."
+  if (!session?.user?.email) return "You must be signed in."
+  const user = await prisma.user.findUnique({ where: { email: session.user.email } })
+  if (!user) return "You must be signed in."
 
   const raceCount = parseInt(formData.get("raceCount") as string) || 6
   const startingMoneyPounds = parseInt(formData.get("startingMoney") as string) || 1000
@@ -33,12 +35,12 @@ export async function createGameAction(
   const game = await prisma.game.create({
     data: {
       code,
-      hostId: session.user.id,
+      hostId: user.id,
       raceCount,
       startingMoney,
       bailoutEnabled,
       players: {
-        create: { userId: session.user.id, balance: startingMoney },
+        create: { userId: user.id, balance: startingMoney },
       },
     },
   })

@@ -10,18 +10,19 @@ export default async function GamePage({ params }: Props) {
 
   let session = null
   try { session = await auth() } catch { /* stale cookie */ }
-  if (!session?.user?.id) redirect("/auth/login")
+  if (!session?.user?.email) redirect("/auth/login")
+
+  const user = await prisma.user.findUnique({ where: { email: session!.user!.email! } })
+  if (!user) redirect("/auth/login")
 
   const game = await prisma.game.findUnique({
     where: { code: code.toUpperCase() },
-    include: {
-      players: { include: { user: true } },
-    },
+    include: { players: { include: { user: true } } },
   })
 
   if (!game) notFound()
 
-  const isPlayer = game.players.some((p) => p.userId === session!.user!.id)
+  const isPlayer = game.players.some((p) => p.userId === user.id)
   if (!isPlayer) redirect(`/game/join?code=${code}`)
 
   if (game.status === "ACTIVE" || game.status === "COMPLETE") {
@@ -41,7 +42,7 @@ export default async function GamePage({ params }: Props) {
         hostId: game.hostId,
       }}
       initialPlayers={players}
-      currentUserId={session!.user!.id}
+      currentUserId={user.id}
     />
   )
 }
