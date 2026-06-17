@@ -34,8 +34,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/auth/login",
   },
   callbacks: {
+    jwt({ token, user }) {
+      if (user?.id) token.id = user.id
+      return token
+    },
     session({ session, token }) {
-      if (token.sub) session.user.id = token.sub
+      if (token.id) session.user.id = token.id as string
       return session
     },
   },
