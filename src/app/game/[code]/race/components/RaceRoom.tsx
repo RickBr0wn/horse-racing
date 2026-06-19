@@ -2,42 +2,34 @@
 
 import { useEffect, useState } from "react"
 import { getPusherClient } from "@/lib/pusher-client"
-import { openBettingAction, closeBettingAction } from "../../actions"
+import { openBettingAction, closeBettingAction, startRaceAction, completeRaceAction } from "../../actions"
 import { formatMoney } from "@/lib/format"
 import BettingPanel from "./BettingPanel"
 import PlayerBetStatus from "./PlayerBetStatus"
+import RaceTrack from "./RaceTrack"
+import CommentaryFeed from "./CommentaryFeed"
+import ResultsPanel from "./ResultsPanel"
 
-type HorsePublic = {
-  id: string
-  name: string
-  colour: string
-  odds: string
-  decimalOdds: number
-}
-
+type HorsePublic = { id: string; name: string; colour: string; odds: string; decimalOdds: number }
 type BetSummary = {
-  gamePlayerId: string
-  playerName: string
-  horseId: string
-  horseName: string
-  horseOdds: string
-  stake: number
-  passed: boolean
+  gamePlayerId: string; playerName: string; horseId: string; horseName: string
+  horseOdds: string; stake: number; passed: boolean
+}
+type RaceData = { id: string; raceNumber: number; status: string; horses: HorsePublic[] }
+type Player = { id: string; userId: string; name: string; balance: number }
+type CommentaryLine = { time: number; text: string }
+type HorseFinish = { position: number; horseId: string; horseName: string; colour: string }
+type ResultSummary = {
+  gamePlayerId: string; playerName: string; horseId: string; horseName: string
+  finishPosition: number; stake: number; winPayout: number; placePayout: number; passed: boolean
+}
+type ResultData = {
+  finishOrderHorses: HorseFinish[]
+  results: ResultSummary[]
+  updatedBalances: Record<string, number>
 }
 
-type RaceData = {
-  id: string
-  raceNumber: number
-  status: string
-  horses: HorsePublic[]
-}
-
-type Player = {
-  id: string
-  userId: string
-  name: string
-  balance: number
-}
+type Phase = "waiting" | "betting-open" | "betting-closed" | "racing" | "results"
 
 type Props = {
   game: { id: string; code: string; raceCount: number; hostId: string }
@@ -49,27 +41,28 @@ type Props = {
   initialBetSummaries: BetSummary[] | null
 }
 
-type Phase = "waiting" | "betting-open" | "betting-closed"
-
 export default function RaceRoom({
-  game,
-  currentPlayer,
-  players,
-  isHost,
-  initialRace,
-  initialBettedIds,
-  initialBetSummaries,
+  game, currentPlayer, players: initialPlayers, isHost,
+  initialRace, initialBettedIds, initialBetSummaries,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => {
     if (!initialRace) return "waiting"
     if (initialRace.status === "BETTING_OPEN") return "betting-open"
-    return "betting-closed"
+    if (initialRace.status === "BETTING_CLOSED") return "betting-closed"
+    if (initialRace.status === "RACING") return "racing"
+    return "waiting"
   })
   const [race, setRace] = useState<RaceData | null>(initialRace)
   const [bettedIds, setBettedIds] = useState<Set<string>>(new Set(initialBettedIds))
   const [betSummaries, setBetSummaries] = useState<BetSummary[] | null>(initialBetSummaries)
+  const [animationData, setAnimationData] = useState<Record<string, number[]> | null>(null)
+  const [commentary, setCommentary] = useState<CommentaryLine[] | null>(null)
+  const [resultData, setResultData] = useState<ResultData | null>(null)
+  const [players, setPlayers] = useState<Player[]>(initialPlayers)
+  const [myBalance, setMyBalance] = useState(currentPlayer.balance)
   const [openingBetting, setOpeningBetting] = useState(false)
   const [closingBetting, setClosingBetting] = useState(false)
+  const [startingRace, setStartingRace] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -80,6 +73,9 @@ export default function RaceRoom({
       setRace(data.race)
       setBettedIds(new Set())
       setBetSummaries(null)
+      setAnimationData(null)
+      setCommentary(null)
+      setResultData(null)
       setPhase("betting-open")
       setOpeningBetting(false)
     })
@@ -94,20 +90,34 @@ export default function RaceRoom({
       setClosingBetting(false)
     })
 
+    channel.bind("race-started", (data: { animationData: Record<string, number[]>; commentary: CommentaryLine[] }) => {
+      setAnimationData(data.animationData)
+      setCommentary(data.commentary)
+      setPhase("racing")
+      setStartingRace(false)
+    })
+
+    channel.bind("race-completed", (data: ResultData) => {
+      setResultData(data)
+      setPhase("results")
+      const newBal = data.updatedBalances[currentPlayer.id]
+      if (newBal !== undefined) setMyBalance(newBal)
+      setPlayers((prev) =>
+        prev.map((p) => ({ ...p, balance: data.updatedBalances[p.id] ?? p.balance }))
+      )
+    })
+
     return () => {
       channel.unbind_all()
       pusher.unsubscribe(`game-${game.code}`)
     }
-  }, [game.code])
+  }, [game.code, currentPlayer.id])
 
   async function handleOpenBetting() {
     setOpeningBetting(true)
     setActionError(null)
     const err = await openBettingAction(game.id, game.code)
-    if (err) {
-      setActionError(err)
-      setOpeningBetting(false)
-    }
+    if (err) { setActionError(err); setOpeningBetting(false) }
   }
 
   async function handleCloseBetting() {
@@ -115,16 +125,21 @@ export default function RaceRoom({
     setClosingBetting(true)
     setActionError(null)
     const err = await closeBettingAction(race.id, game.code)
-    if (err) {
-      setActionError(err)
-      setClosingBetting(false)
-    }
+    if (err) { setActionError(err); setClosingBetting(false) }
   }
 
-  const myBet = betSummaries?.find((b) => b.gamePlayerId === currentPlayer.id) ?? null
-  const myBetDuringWindow = bettedIds.has(currentPlayer.id)
-    ? (betSummaries?.find((b) => b.gamePlayerId === currentPlayer.id) ?? null)
-    : null
+  async function handleStartRace() {
+    if (!race) return
+    setStartingRace(true)
+    setActionError(null)
+    const err = await startRaceAction(race.id, game.code)
+    if (err) { setActionError(err); setStartingRace(false) }
+  }
+
+  async function handleRaceComplete() {
+    if (!race) return
+    await completeRaceAction(race.id, game.code)
+  }
 
   const raceLabel = race
     ? `Race ${race.raceNumber} of ${game.raceCount}`
@@ -140,7 +155,7 @@ export default function RaceRoom({
 
         <div className="text-center">
           <p className="text-emerald-400 text-xs uppercase tracking-widest mb-1">Balance</p>
-          <p className="text-white text-4xl font-bold">{formatMoney(currentPlayer.balance)}</p>
+          <p className="text-white text-4xl font-bold">{formatMoney(myBalance)}</p>
         </div>
 
         {actionError && (
@@ -149,38 +164,34 @@ export default function RaceRoom({
           </p>
         )}
 
+        {/* WAITING */}
         {phase === "waiting" && (
-          <>
-            {isHost ? (
-              <div className="text-center space-y-4">
-                <p className="text-emerald-300 text-sm">
-                  When everyone is ready, open betting for Race 1.
-                </p>
-                <button
-                  onClick={handleOpenBetting}
-                  disabled={openingBetting}
-                  className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
-                >
-                  {openingBetting ? "Opening..." : "Open Betting"}
-                </button>
-              </div>
-            ) : (
-              <div className="text-center py-8">
-                <p className="text-6xl mb-4">🏇</p>
-                <p className="text-emerald-300">Waiting for the host to open betting...</p>
-              </div>
-            )}
-          </>
+          isHost ? (
+            <div className="text-center space-y-4">
+              <p className="text-emerald-300 text-sm">When everyone is ready, open betting for Race 1.</p>
+              <button
+                onClick={handleOpenBetting}
+                disabled={openingBetting}
+                className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+              >
+                {openingBetting ? "Opening..." : "Open Betting"}
+              </button>
+            </div>
+          ) : (
+            <div className="text-center py-8">
+              <p className="text-6xl mb-4">🏇</p>
+              <p className="text-emerald-300">Waiting for the host to open betting...</p>
+            </div>
+          )
         )}
 
+        {/* BETTING OPEN */}
         {phase === "betting-open" && race && (
           <>
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-white font-bold text-lg">{raceLabel}</h2>
-                <p className="text-amber-400 text-xs font-medium uppercase tracking-wide">
-                  Betting Open
-                </p>
+                <p className="text-amber-400 text-xs font-medium uppercase tracking-wide">Betting Open</p>
               </div>
               {isHost && (
                 <button
@@ -196,8 +207,8 @@ export default function RaceRoom({
             <BettingPanel
               raceId={race.id}
               horses={race.horses}
-              playerBalance={currentPlayer.balance}
-              myBet={myBetDuringWindow}
+              playerBalance={myBalance}
+              hasBet={bettedIds.has(currentPlayer.id)}
               code={game.code}
             />
 
@@ -208,35 +219,29 @@ export default function RaceRoom({
           </>
         )}
 
+        {/* BETTING CLOSED */}
         {phase === "betting-closed" && race && betSummaries && (
           <>
             <div>
               <h2 className="text-white font-bold text-lg">{raceLabel}</h2>
-              <p className="text-emerald-400 text-xs font-medium uppercase tracking-wide">
-                Betting Closed
-              </p>
+              <p className="text-emerald-400 text-xs font-medium uppercase tracking-wide">Betting Closed</p>
             </div>
 
             <div className="bg-white/10 rounded-2xl p-5 space-y-3">
               <p className="text-emerald-300 text-sm font-medium">The field</p>
-              {betSummaries.map((summary) => (
-                <div key={summary.gamePlayerId} className="flex items-center gap-3">
+              {betSummaries.map((s) => (
+                <div key={s.gamePlayerId} className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-amber-400 flex items-center justify-center text-emerald-950 text-sm font-bold flex-shrink-0">
-                    {summary.playerName[0].toUpperCase()}
+                    {s.playerName[0].toUpperCase()}
                   </div>
-                  <span className="text-white text-sm font-medium flex-1">
-                    {summary.playerName}
-                  </span>
-                  {summary.passed ? (
-                    <span className="text-emerald-500 text-sm">Passed</span>
+                  <span className="text-white text-sm font-medium flex-1">{s.playerName}</span>
+                  {s.passed ? (
+                    <span className="text-white/40 text-sm">Passed</span>
                   ) : (
                     <span className="text-right text-sm">
-                      <span className="text-white font-medium">{summary.horseName}</span>
-                      <span className="text-emerald-400"> {summary.horseOdds}</span>
-                      <span className="text-amber-400 font-semibold">
-                        {" "}
-                        {formatMoney(summary.stake)}
-                      </span>
+                      <span className="text-white font-medium">{s.horseName}</span>
+                      <span className="text-emerald-400"> {s.horseOdds}</span>
+                      <span className="text-amber-400 font-semibold"> {formatMoney(s.stake)}</span>
                     </span>
                   )}
                 </div>
@@ -244,11 +249,13 @@ export default function RaceRoom({
             </div>
 
             {isHost && (
-              <div className="text-center">
-                <p className="text-emerald-400 text-sm mb-3">
-                  Race animation coming in the next step.
-                </p>
-              </div>
+              <button
+                onClick={handleStartRace}
+                disabled={startingRace}
+                className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+              >
+                {startingRace ? "Starting..." : "Start Race 🏇"}
+              </button>
             )}
 
             {!isHost && (
@@ -257,6 +264,50 @@ export default function RaceRoom({
               </p>
             )}
           </>
+        )}
+
+        {/* RACING */}
+        {phase === "racing" && race && (
+          <>
+            <div>
+              <h2 className="text-white font-bold text-lg">{raceLabel}</h2>
+              <p className="text-amber-400 text-xs font-medium uppercase tracking-wide animate-pulse">
+                Racing!
+              </p>
+            </div>
+
+            {animationData && commentary ? (
+              <>
+                <RaceTrack
+                  horses={race.horses}
+                  animationData={animationData}
+                  onComplete={handleRaceComplete}
+                />
+                <CommentaryFeed commentary={commentary} />
+              </>
+            ) : (
+              <div className="text-center py-8">
+                <p className="text-6xl mb-3 animate-bounce">🏇</p>
+                <p className="text-emerald-300">Race in progress...</p>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* RESULTS */}
+        {phase === "results" && race && resultData && (
+          <ResultsPanel
+            raceNumber={race.raceNumber}
+            raceCount={game.raceCount}
+            finishOrderHorses={resultData.finishOrderHorses}
+            results={resultData.results}
+            updatedBalances={resultData.updatedBalances}
+            players={players}
+            currentPlayerId={currentPlayer.id}
+            isHost={isHost}
+            onOpenNextRace={handleOpenBetting}
+            openingNextRace={openingBetting}
+          />
         )}
       </div>
     </main>

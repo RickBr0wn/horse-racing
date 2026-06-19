@@ -16,34 +16,22 @@ type Props = {
   raceId: string
   horses: HorsePublic[]
   playerBalance: number
-  myBet: { horseId: string; horseName: string; stake: number; passed: boolean } | null
+  hasBet: boolean
   code: string
 }
 
-export default function BettingPanel({ raceId, horses, playerBalance, myBet, code }: Props) {
+export default function BettingPanel({ raceId, horses, playerBalance, hasBet, code }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [stakeInput, setStakeInput] = useState("10")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (myBet) {
+  if (hasBet) {
     return (
       <div className="bg-white/10 rounded-2xl p-5 text-center space-y-2">
-        {myBet.passed ? (
-          <>
-            <p className="text-2xl">🙅</p>
-            <p className="text-white font-semibold">You passed this race</p>
-          </>
-        ) : (
-          <>
-            <p className="text-2xl">✅</p>
-            <p className="text-white font-semibold">Bet placed</p>
-            <p className="text-emerald-300 text-sm">
-              {myBet.horseName} — {formatMoney(myBet.stake)} each-way
-            </p>
-          </>
-        )}
-        <p className="text-emerald-500 text-xs mt-2">Waiting for all players to bet...</p>
+        <p className="text-3xl">✅</p>
+        <p className="text-white font-semibold">Bet placed</p>
+        <p className="text-emerald-500 text-xs mt-1">Waiting for all players...</p>
       </div>
     )
   }
@@ -51,31 +39,21 @@ export default function BettingPanel({ raceId, horses, playerBalance, myBet, cod
   async function handleBet() {
     if (!selectedId) return
     const stake = Math.round(parseFloat(stakeInput) * 100)
-    if (isNaN(stake) || stake < 1000) {
-      setError("Minimum bet is £10.")
-      return
-    }
+    if (isNaN(stake) || stake < 1000) { setError("Minimum bet is £10."); return }
     setSubmitting(true)
     setError(null)
     const err = await placeBetAction(raceId, selectedId, stake, code)
-    if (err) {
-      setError(err)
-      setSubmitting(false)
-    }
+    if (err) { setError(err); setSubmitting(false) }
   }
 
   async function handlePass() {
     setSubmitting(true)
     setError(null)
     const err = await passBetAction(raceId, code)
-    if (err) {
-      setError(err)
-      setSubmitting(false)
-    }
+    if (err) { setError(err); setSubmitting(false) }
   }
 
-  const stakeNum = parseFloat(stakeInput) || 0
-  const stakePence = Math.round(stakeNum * 100)
+  const stakePence = Math.round(parseFloat(stakeInput) * 100) || 0
   const canBet = selectedId !== null && stakePence >= 1000 && stakePence <= playerBalance
 
   return (
@@ -92,10 +70,7 @@ export default function BettingPanel({ raceId, horses, playerBalance, myBet, cod
                 : "border-white/10 bg-white/5 hover:bg-white/10"
             }`}
           >
-            <span
-              className="w-4 h-4 rounded-full flex-shrink-0"
-              style={{ backgroundColor: horse.colour }}
-            />
+            <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: horse.colour }} />
             <span className="text-white font-medium flex-1">{horse.name}</span>
             <span className="text-amber-400 font-bold text-sm tabular-nums">{horse.odds}</span>
           </button>
@@ -104,9 +79,7 @@ export default function BettingPanel({ raceId, horses, playerBalance, myBet, cod
 
       <div className="bg-white/10 rounded-2xl p-4 space-y-3">
         <div>
-          <label className="text-emerald-300 text-xs font-medium block mb-1.5">
-            Stake (each-way)
-          </label>
+          <label className="text-emerald-300 text-xs font-medium block mb-1.5">Stake (each-way)</label>
           <div className="flex items-center gap-2">
             <span className="text-white font-bold text-lg">£</span>
             <input
@@ -119,9 +92,7 @@ export default function BettingPanel({ raceId, horses, playerBalance, myBet, cod
               className="flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white text-lg font-semibold focus:outline-none focus:border-amber-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
           </div>
-          <p className="text-emerald-500 text-xs mt-1">
-            Balance: {formatMoney(playerBalance)}
-          </p>
+          <p className="text-emerald-500 text-xs mt-1">Balance: {formatMoney(playerBalance)}</p>
         </div>
 
         {error && (
@@ -141,7 +112,7 @@ export default function BettingPanel({ raceId, horses, playerBalance, myBet, cod
           <button
             onClick={handlePass}
             disabled={submitting}
-            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-colors text-sm"
+            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
           >
             Pass
           </button>
