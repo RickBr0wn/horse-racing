@@ -131,7 +131,7 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
           </ul>
           {players.length < 2 && (
             <p className="mt-4 text-emerald-400 text-xs text-center">
-              Waiting for more players to join...
+              Share the code to invite more players.
             </p>
           )}
         </div>
@@ -146,16 +146,11 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
             )}
             <button
               onClick={handleStart}
-              disabled={starting || players.length < 2}
+              disabled={starting}
               className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
             >
               {starting ? "Starting..." : "Start Race Night 🏇"}
             </button>
-            {players.length < 2 && (
-              <p className="text-center text-xs text-emerald-500">
-                Need at least 2 players to start
-              </p>
-            )}
           </div>
         )}
 
