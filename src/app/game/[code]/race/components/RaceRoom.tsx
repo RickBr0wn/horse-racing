@@ -291,6 +291,28 @@ export default function RaceRoom({
                 <p className="text-emerald-300">Race in progress...</p>
               </div>
             )}
+
+            {(() => {
+              const myBet = betSummaries?.find((b) => b.gamePlayerId === currentPlayer.id)
+              if (!myBet) return null
+              const horseColour = race.horses.find((h) => h.id === myBet.horseId)?.colour
+              return (
+                <div className="bg-white/10 rounded-2xl px-4 py-3 flex items-center gap-3">
+                  {myBet.passed ? (
+                    <p className="text-white/50 text-sm">You passed this race</p>
+                  ) : (
+                    <>
+                      {horseColour && (
+                        <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: horseColour }} />
+                      )}
+                      <span className="text-white text-sm font-medium flex-1">{myBet.horseName}</span>
+                      <span className="text-emerald-400 text-sm">{myBet.horseOdds}</span>
+                      <span className="text-amber-400 text-sm font-semibold">{formatMoney(myBet.stake)}</span>
+                    </>
+                  )}
+                </div>
+              )
+            })()}
           </>
         )}
 
