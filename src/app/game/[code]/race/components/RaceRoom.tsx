@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { getPusherClient } from "@/lib/pusher-client"
 import { openBettingAction, closeBettingAction, startRaceAction, completeRaceAction } from "../../actions"
 import { formatMoney } from "@/lib/format"
@@ -9,6 +9,7 @@ import PlayerBetStatus from "./PlayerBetStatus"
 import RaceTrack from "./RaceTrack"
 import CommentaryFeed from "./CommentaryFeed"
 import ResultsPanel from "./ResultsPanel"
+import BettingHistory, { type BetHistoryEntry } from "./BettingHistory"
 
 type HorsePublic = { id: string; name: string; colour: string; odds: string; decimalOdds: number }
 type BetSummary = {
@@ -39,11 +40,12 @@ type Props = {
   initialRace: RaceData | null
   initialBettedIds: string[]
   initialBetSummaries: BetSummary[] | null
+  initialBettingHistory: BetHistoryEntry[]
 }
 
 export default function RaceRoom({
   game, currentPlayer, players: initialPlayers, isHost,
-  initialRace, initialBettedIds, initialBetSummaries,
+  initialRace, initialBettedIds, initialBetSummaries, initialBettingHistory,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => {
     if (!initialRace) return "waiting"
@@ -60,10 +62,14 @@ export default function RaceRoom({
   const [resultData, setResultData] = useState<ResultData | null>(null)
   const [players, setPlayers] = useState<Player[]>(initialPlayers)
   const [myBalance, setMyBalance] = useState(currentPlayer.balance)
+  const [bettingHistory, setBettingHistory] = useState<BetHistoryEntry[]>(initialBettingHistory)
+  const raceRef = useRef(race)
   const [openingBetting, setOpeningBetting] = useState(false)
   const [closingBetting, setClosingBetting] = useState(false)
   const [startingRace, setStartingRace] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+
+  useEffect(() => { raceRef.current = race }, [race])
 
   useEffect(() => {
     const pusher = getPusherClient()
@@ -105,6 +111,21 @@ export default function RaceRoom({
       setPlayers((prev) =>
         prev.map((p) => ({ ...p, balance: data.updatedBalances[p.id] ?? p.balance }))
       )
+      const currentRace = raceRef.current
+      const myResult = data.results.find((r) => r.gamePlayerId === currentPlayer.id)
+      if (myResult && currentRace) {
+        const horse = currentRace.horses.find((h) => h.id === myResult.horseId)
+        setBettingHistory((prev) => [...prev, {
+          raceNumber: currentRace.raceNumber,
+          horseName: myResult.horseName,
+          horseColour: horse?.colour ?? "",
+          odds: horse?.odds ?? "",
+          stake: myResult.stake,
+          winPayout: myResult.winPayout,
+          placePayout: myResult.placePayout,
+          passed: myResult.passed,
+        }])
+      }
     })
 
     return () => {
@@ -331,6 +352,7 @@ export default function RaceRoom({
             openingNextRace={openingBetting}
           />
         )}
+        <BettingHistory history={bettingHistory} />
       </div>
     </main>
   )

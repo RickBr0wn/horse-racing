@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { redirect, notFound } from "next/navigation"
 import RaceRoom from "./components/RaceRoom"
 import type { RaceSimulation } from "@/lib/race/types"
+import type { BetHistoryEntry } from "./components/BettingHistory"
 
 type Props = { params: Promise<{ code: string }> }
 
@@ -90,6 +91,29 @@ export default async function RacePage({ params }: Props) {
     }
   }
 
+  const completedRaces = await prisma.race.findMany({
+    where: { gameId: game.id, status: "COMPLETE" },
+    include: { bets: { where: { gamePlayerId: gamePlayer.id } } },
+    orderBy: { raceNumber: "asc" },
+  })
+
+  const initialBettingHistory: BetHistoryEntry[] = completedRaces.flatMap((race) => {
+    const bet = race.bets[0]
+    if (!bet) return []
+    const simulation = race.horses as unknown as RaceSimulation
+    const horse = simulation.horses.find((h) => h.id === bet.horseId)
+    return [{
+      raceNumber: race.raceNumber,
+      horseName: horse?.name ?? "",
+      horseColour: horse?.colour ?? "",
+      odds: horse?.odds ?? "",
+      stake: bet.stake,
+      winPayout: bet.winPayout ?? 0,
+      placePayout: bet.placePayout ?? 0,
+      passed: bet.passed,
+    }]
+  })
+
   return (
     <RaceRoom
       game={{ id: game.id, code: game.code, raceCount: game.raceCount, hostId: game.hostId }}
@@ -99,6 +123,7 @@ export default async function RacePage({ params }: Props) {
       initialRace={initialRace}
       initialBettedIds={initialBettedIds}
       initialBetSummaries={initialBetSummaries}
+      initialBettingHistory={initialBettingHistory}
     />
   )
 }
