@@ -90,6 +90,9 @@ export default function RaceTrack({ horses, animationData, onComplete }: Props) 
                 }}
               >
                 {/* Horse sprite masked with per-horse colour */}
+                <span className="text-white text-xs font-medium whitespace-nowrap leading-none mb-1">
+                  {horse.name}
+                </span>
                 <div
                   className="flex-shrink-0"
                   style={{
@@ -106,9 +109,6 @@ export default function RaceTrack({ horses, animationData, onComplete }: Props) 
                     maskRepeat: "no-repeat",
                   }}
                 />
-                <span className="text-white text-xs font-medium whitespace-nowrap leading-none mb-1">
-                  {horse.name}
-                </span>
               </div>
             </div>
           )
