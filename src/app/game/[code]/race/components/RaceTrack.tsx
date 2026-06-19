@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 
 const CHECKPOINT_INTERVAL = 4000
 const TOTAL_CHECKPOINTS = 5
@@ -9,6 +9,58 @@ const SPRITE_COLS = 4
 const SPRITE_ROWS = 3
 const TOTAL_FRAMES = SPRITE_COLS * SPRITE_ROWS
 const FRAME_INTERVAL = 80 // ~12fps
+
+const MASK_POSITIONS = Array.from({ length: TOTAL_FRAMES }, (_, f) => {
+  const col = f % SPRITE_COLS
+  const row = Math.floor(f / SPRITE_COLS)
+  return `${(col / (SPRITE_COLS - 1)) * 100}% ${(row / (SPRITE_ROWS - 1)) * 100}%`
+})
+
+// Shared frame clock — one interval drives all mounted HorseSprite components in sync
+let sharedFrame = 0
+const frameSubscribers = new Set<() => void>()
+let frameInterval: ReturnType<typeof setInterval> | null = null
+
+function subscribeToFrame(cb: () => void): () => void {
+  frameSubscribers.add(cb)
+  if (!frameInterval) {
+    frameInterval = setInterval(() => {
+      sharedFrame = (sharedFrame + 1) % TOTAL_FRAMES
+      frameSubscribers.forEach((fn) => fn())
+    }, FRAME_INTERVAL)
+  }
+  return () => {
+    frameSubscribers.delete(cb)
+    if (frameSubscribers.size === 0 && frameInterval) {
+      clearInterval(frameInterval)
+      frameInterval = null
+      sharedFrame = 0
+    }
+  }
+}
+
+function HorseSprite({ colour }: { colour: string }) {
+  const [frame, setFrame] = useState(sharedFrame)
+
+  useEffect(() => {
+    return subscribeToFrame(() => setFrame(sharedFrame))
+  }, [])
+
+  return (
+    <div
+      className="flex-shrink-0"
+      style={{
+        width: 64,
+        height: 48,
+        backgroundColor: colour,
+        maskImage: "url('/images/horse-sprite-sheet.png')",
+        maskSize: `${SPRITE_COLS * 100}% ${SPRITE_ROWS * 100}%`,
+        maskPosition: MASK_POSITIONS[frame],
+        maskRepeat: "no-repeat",
+      }}
+    />
+  )
+}
 
 type HorsePublic = {
   id: string
@@ -25,11 +77,7 @@ type Props = {
 
 export default function RaceTrack({ horses, animationData, onComplete }: Props) {
   const [checkpoint, setCheckpoint] = useState(0)
-  const [frame, setFrame] = useState(0)
-  const onCompleteRef = useRef(onComplete)
-  useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
 
-  // Track position animation
   useEffect(() => {
     let cp = 0
     setCheckpoint(1)
@@ -40,26 +88,12 @@ export default function RaceTrack({ horses, animationData, onComplete }: Props) 
       setCheckpoint(cp)
       if (cp >= TOTAL_CHECKPOINTS) {
         clearInterval(interval)
-        setTimeout(() => onCompleteRef.current(), CHECKPOINT_INTERVAL)
+        setTimeout(() => onComplete(), CHECKPOINT_INTERVAL)
       }
     }, CHECKPOINT_INTERVAL)
 
     return () => clearInterval(interval)
-  }, [])
-
-  // Sprite frame animation — all horses share one counter so they gallop in sync
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setFrame((f) => (f + 1) % TOTAL_FRAMES)
-    }, FRAME_INTERVAL)
-    return () => clearInterval(interval)
-  }, [])
-
-  const col = frame % SPRITE_COLS
-  const row = Math.floor(frame / SPRITE_COLS)
-  const xPercent = (col / (SPRITE_COLS - 1)) * 100
-  const yPercent = (row / (SPRITE_ROWS - 1)) * 100
-  const maskPosition = `${xPercent}% ${yPercent}%`
+  }, [onComplete])
 
   return (
     <div className="relative bg-emerald-900/40 rounded-2xl px-4 pt-8 pb-4 overflow-hidden">
@@ -89,26 +123,10 @@ export default function RaceTrack({ horses, animationData, onComplete }: Props) 
                   transition: `left ${CHECKPOINT_INTERVAL}ms linear`,
                 }}
               >
-                {/* Horse sprite masked with per-horse colour */}
                 <span className="text-white text-xs font-medium whitespace-nowrap leading-none mb-1">
                   {horse.name}
                 </span>
-                <div
-                  className="flex-shrink-0"
-                  style={{
-                    width: 64,
-                    height: 48,
-                    backgroundColor: horse.colour,
-                    WebkitMaskImage: "url('/images/horse-sprite-sheet.png')",
-                    maskImage: "url('/images/horse-sprite-sheet.png')",
-                    WebkitMaskSize: `${SPRITE_COLS * 100}% ${SPRITE_ROWS * 100}%`,
-                    maskSize: `${SPRITE_COLS * 100}% ${SPRITE_ROWS * 100}%`,
-                    WebkitMaskPosition: maskPosition,
-                    maskPosition,
-                    WebkitMaskRepeat: "no-repeat",
-                    maskRepeat: "no-repeat",
-                  }}
-                />
+                <HorseSprite colour={horse.colour} />
               </div>
             </div>
           )
