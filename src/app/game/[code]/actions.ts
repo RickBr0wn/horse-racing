@@ -22,7 +22,8 @@ export async function startGameAction(gameId: string, code: string): Promise<str
   if (game.status !== "LOBBY") return "Game has already started."
 
   const playerCount = await prisma.gamePlayer.count({ where: { gameId } })
-  if (playerCount < 1) return "You need at least 1 player to start."
+  const minPlayers = process.env.NEXT_PUBLIC_SOLO_START === 'true' ? 1 : 2
+  if (playerCount < minPlayers) return "You need at least 2 players to start."
 
   await prisma.game.update({ where: { id: gameId }, data: { status: "ACTIVE" } })
   await pusher.trigger(`game-${code}`, "game-started", { raceCount: game.raceCount })
