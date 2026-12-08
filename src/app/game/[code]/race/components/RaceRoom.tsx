@@ -7,9 +7,9 @@ import { formatMoney } from "@/lib/format"
 import BettingPanel from "./BettingPanel"
 import PlayerBetStatus from "./PlayerBetStatus"
 import RaceTrack from "./RaceTrack"
-import CommentaryFeed from "./CommentaryFeed"
 import ResultsPanel from "./ResultsPanel"
 import BettingHistory, { type BetHistoryEntry } from "./BettingHistory"
+import type { RacePlanInput } from "@/lib/race/race-plan"
 
 type HorsePublic = { id: string; name: string; colour: string; odds: string; decimalOdds: number }
 type BetSummary = {
@@ -18,7 +18,7 @@ type BetSummary = {
 }
 type RaceData = { id: string; raceNumber: number; status: string; horses: HorsePublic[] }
 type Player = { id: string; userId: string; name: string; balance: number }
-type CommentaryLine = { time: number; text: string }
+type RunningRace = { plan: RacePlanInput; elapsedMs: number }
 type HorseFinish = { position: number; horseId: string; horseName: string; colour: string }
 type ResultSummary = {
   gamePlayerId: string; playerName: string; horseId: string; horseName: string
@@ -41,11 +41,12 @@ type Props = {
   initialBettedIds: string[]
   initialBetSummaries: BetSummary[] | null
   initialBettingHistory: BetHistoryEntry[]
+  initialRunningRace: RunningRace | null
 }
 
 export default function RaceRoom({
   game, currentPlayer, players: initialPlayers, isHost,
-  initialRace, initialBettedIds, initialBetSummaries, initialBettingHistory,
+  initialRace, initialBettedIds, initialBetSummaries, initialBettingHistory, initialRunningRace,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => {
     if (!initialRace) return "waiting"
@@ -57,8 +58,7 @@ export default function RaceRoom({
   const [race, setRace] = useState<RaceData | null>(initialRace)
   const [bettedIds, setBettedIds] = useState<Set<string>>(new Set(initialBettedIds))
   const [betSummaries, setBetSummaries] = useState<BetSummary[] | null>(initialBetSummaries)
-  const [animationData, setAnimationData] = useState<Record<string, number[]> | null>(null)
-  const [commentary, setCommentary] = useState<CommentaryLine[] | null>(null)
+  const [runningRace, setRunningRace] = useState<RunningRace | null>(initialRunningRace)
   const [resultData, setResultData] = useState<ResultData | null>(null)
   const [players, setPlayers] = useState<Player[]>(initialPlayers)
   const [myBalance, setMyBalance] = useState(currentPlayer.balance)
@@ -79,8 +79,7 @@ export default function RaceRoom({
       setRace(data.race)
       setBettedIds(new Set())
       setBetSummaries(null)
-      setAnimationData(null)
-      setCommentary(null)
+      setRunningRace(null)
       setResultData(null)
       setPhase("betting-open")
       setOpeningBetting(false)
@@ -96,9 +95,8 @@ export default function RaceRoom({
       setClosingBetting(false)
     })
 
-    channel.bind("race-started", (data: { animationData: Record<string, number[]>; commentary: CommentaryLine[] }) => {
-      setAnimationData(data.animationData)
-      setCommentary(data.commentary)
+    channel.bind("race-started", (data: { plan: RacePlanInput }) => {
+      setRunningRace({ plan: data.plan, elapsedMs: 0 })
       setPhase("racing")
       setStartingRace(false)
     })
@@ -168,7 +166,7 @@ export default function RaceRoom({
 
   return (
     <main className="min-h-screen bg-emerald-950 px-4 py-10">
-      <div className="max-w-md mx-auto space-y-6">
+      <div className={`${phase === "racing" ? "max-w-6xl" : "max-w-md"} mx-auto space-y-6`}>
         <div className="flex justify-between items-center">
           <span className="text-emerald-400 text-sm">{raceLabel}</span>
           <span className="text-white text-sm font-medium">{currentPlayer.name}</span>
@@ -297,15 +295,17 @@ export default function RaceRoom({
               </p>
             </div>
 
-            {animationData && commentary ? (
-              <>
-                <RaceTrack
-                  horses={race.horses}
-                  animationData={animationData}
-                  onComplete={handleRaceComplete}
-                />
-                <CommentaryFeed commentary={commentary} />
-              </>
+            {runningRace ? (
+              <RaceTrack
+                horses={race.horses}
+                planInput={runningRace.plan}
+                elapsedMsAtMount={runningRace.elapsedMs}
+                yourHorseId={(() => {
+                  const mine = betSummaries?.find((b) => b.gamePlayerId === currentPlayer.id)
+                  return mine && !mine.passed ? mine.horseId : null
+                })()}
+                onComplete={handleRaceComplete}
+              />
             ) : (
               <div className="text-center py-8">
                 <p className="text-6xl mb-3 animate-bounce">🏇</p>
