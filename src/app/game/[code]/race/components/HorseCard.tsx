@@ -74,11 +74,12 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
                 </span>
               </span>
               <span className="flex-1 min-h-0 flex items-center justify-center my-2">
-                <span className="rounded-full p-1.5" style={{ background: horse.colour }}>
+                {/* As big as the card's spare height allows, up to 240px */}
+                <span className="block h-full max-h-60 aspect-square rounded-full p-1.5" style={{ background: horse.colour }}>
                   {art ? (
-                    <img src={art.portrait} alt="" width={150} height={150} className="block w-[150px] h-[150px] rounded-full bg-emerald-900 object-cover" />
+                    <img src={art.portrait} alt="" width={240} height={240} className="block w-full h-full rounded-full bg-emerald-900 object-cover" />
                   ) : (
-                    <span className="grid place-items-center w-[150px] h-[150px] rounded-full bg-emerald-900 text-white text-6xl font-black">
+                    <span className="grid place-items-center w-full h-full rounded-full bg-emerald-900 text-white text-7xl font-black">
                       {horse.name.charAt(0)}
                     </span>
                   )}

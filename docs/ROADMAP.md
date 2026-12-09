@@ -15,7 +15,7 @@ Sizes: **S** = one evening, **M** = a few sessions, **L** = a week or more. Each
 | 5 | Build the Stable and stats engine | L | 4 | 🟡 In review (#10) |
 | 6 | Betting card deck: prototype, then build | M | 5 | 🟡 Prototype ready, needs Rich's verdict (#11) |
 | 7 | Character art | L | style guide, runs in parallel | 🟡 Built (#13, #14, #15): pipeline, fixed cast, art in the race and on the cards. 12 of 20 horses drawn, the rest show placeholders until Rich adds them |
-| 8 | Shared-screen polish and playtest #2 | M | 5, 6, 7 | ⬜ |
+| 8 | Shared-screen polish and playtest #2 | M | 5, 6, 7 | 🟡 Built (#17), playtest #2 needs Rich |
 
 Milestones 1 to 3 give us a **complete, playable game** with today's horses. Everything after that makes the bets meaningful.
 
@@ -85,9 +85,9 @@ Decide before building. This changes the domain model, so the decisions go into 
 Can start at any time. It only needs to be ready by milestone 8.
 
 ## 8. Shared-screen polish and playtest #2 (M)
-- [ ] TV mode: race and results laid out for the room; phones for betting.
-- [ ] Parade ring on the TV during the Betting Window.
-- [ ] Onboarding copy, and making clear no real money is involved.
+- [x] TV mode: race and results laid out for the room; phones for betting. (#17)
+- [x] Parade ring on the TV during the Betting Window. (#17)
+- [x] Onboarding copy, and making clear no real money is involved. (#17)
 - [ ] Playtest #2, compared against the notes from playtest #1.
 
 ---

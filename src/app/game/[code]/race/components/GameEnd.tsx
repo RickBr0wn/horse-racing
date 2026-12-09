@@ -84,7 +84,7 @@ export function FinalStandings({ standings, startingMoney, currentPlayerId }: St
         {standings.map((s) => {
           const profit = s.balance - startingMoney
           return (
-            <div key={s.id} className={`flex items-center gap-3 ${s.id === currentPlayerId ? "" : "opacity-70"}`}>
+            <div key={s.id} className={`flex items-center gap-3 ${!currentPlayerId || s.id === currentPlayerId ? "" : "opacity-70"}`}>
               <span className="text-white/50 font-bold w-6 tabular-nums">{s.rank}.</span>
               <span className="text-xl">{s.winner ? "🏆" : s.rank === 2 ? "🥈" : s.rank === 3 ? "🥉" : ""}</span>
               <span className="text-white font-semibold flex-1">{s.name}</span>

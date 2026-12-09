@@ -8,7 +8,7 @@ import { type StableHorseStats } from "@/lib/race/stable"
 import { castStats, drawCast } from "@/lib/race/cast"
 import { createRng } from "@/lib/race/rng"
 import type { RaceSimulation } from "@/lib/race/types"
-import { planInputFrom } from "@/lib/race/race-plan"
+import { buildRacePlan, planInputFrom, raceDurationMs } from "@/lib/race/race-plan"
 import {
   BAILOUT_AMOUNT, MIN_STAKE, finalStandings, needsBailout, settleEachWay, summariseRace, toPublicHorse, type SettledBet,
 } from "@/lib/race/settlement"
@@ -238,7 +238,8 @@ export async function startRaceAction(raceId: string): Promise<string | null> {
   return null
 }
 
-// Called by every screen when its animation ends; only the first call settles.
+// Called by every phone when its animation ends; only the first call settles.
+// Returns "not-yet" if the server's clock says the Race is still running.
 export async function completeRaceAction(raceId: string): Promise<string | null> {
   const user = await getCurrentUser()
   if (!user) return "You must be signed in."
@@ -249,18 +250,49 @@ export async function completeRaceAction(raceId: string): Promise<string | null>
     where: { gameId_userId: { gameId: check.gameId, userId: user.id } },
   })
   if (!member) return "You are not in this game."
+  // Same clock check as the TV: a screen can't settle a Race before it's run
+  return (await finishRaceAction(raceId)) === "not-yet" ? "not-yet" : null
+}
 
+// How long to allow for a Race whose plan can't be rebuilt (bad or old data)
+const FALLBACK_RACE_MS = 60_000
+// Screens' animations run a frame or two differently from the server's sum
+const FINISH_TOLERANCE_MS = 1500
+
+function raceLengthMs(horses: unknown) {
+  try {
+    return raceDurationMs(buildRacePlan(planInputFrom(horses as RaceSimulation)))
+  } catch {
+    return FALLBACK_RACE_MS
+  }
+}
+
+// Settle a Race once it has had time to run, for screens without a sign-in
+// (the TV). Calling it early does nothing, so it's safe to leave open: it can
+// only do what the clock already says should have happened.
+export async function finishRaceAction(raceId: string): Promise<"done" | "not-yet"> {
+  const race = await prisma.race.findUnique({ where: { id: raceId }, select: { status: true, startedAt: true, horses: true } })
+  if (!race || race.status !== "RACING") return "done"
+  if (!race.startedAt) return "not-yet"
+  if (Date.now() < race.startedAt.getTime() + raceLengthMs(race.horses) - FINISH_TOLERANCE_MS) return "not-yet"
+  await settleRace(raceId)
+  return "done"
+}
+
+// Pay out a Race exactly once (the status update is the lock), apply
+// Bailouts, end the Game after the last Race, and tell every screen.
+async function settleRace(raceId: string) {
   const updated = await prisma.race.updateMany({
     where: { id: raceId, status: "RACING" },
     data: { status: "COMPLETE", completedAt: new Date() },
   })
-  if (updated.count === 0) return null
+  if (updated.count === 0) return
 
   const race = await prisma.race.findUnique({
     where: { id: raceId },
     include: { game: { include: { players: true } }, bets: { include: { player: { include: { user: true } } } } },
   })
-  if (!race) return null
+  if (!race) return
 
   const simulation = race.horses as unknown as RaceSimulation
   const balances: Record<string, number> = Object.fromEntries(race.game.players.map((p) => [p.id, p.balance]))
@@ -309,7 +341,6 @@ export async function completeRaceAction(raceId: string): Promise<string | null>
     bailedOut,
     gameComplete,
   })
-  return null
 }
 
 // Returns the Game, or an error message for the Host to see

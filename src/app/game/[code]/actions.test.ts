@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { RaceSimulation } from "@/lib/race/types"
 import { BAILOUT_AMOUNT } from "@/lib/race/settlement"
+import { buildRacePlan, planInputFrom, raceDurationMs } from "@/lib/race/race-plan"
 
 const db = vi.hoisted(() => {
   const model = () => ({
@@ -226,7 +227,10 @@ describe("completing a Race", () => {
   })
 
   function setUp(over: Record<string, unknown> = {}, gameOver: Record<string, unknown> = {}) {
-    db.race.findUnique.mockResolvedValueOnce({ gameId: "g1" }).mockResolvedValueOnce(settledRace(over, gameOver))
+    db.race.findUnique
+      .mockResolvedValueOnce({ gameId: "g1" })
+      .mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 120_000), horses: simulation })
+      .mockResolvedValueOnce(settledRace(over, gameOver))
     db.race.updateMany.mockResolvedValue({ count: 1 })
     db.game.updateMany.mockResolvedValue({ count: 1 })
   }
@@ -257,10 +261,21 @@ describe("completing a Race", () => {
   })
 
   it("only the first screen to finish settles the Race", async () => {
-    db.race.findUnique.mockResolvedValueOnce({ gameId: "g1" })
+    db.race.findUnique
+      .mockResolvedValueOnce({ gameId: "g1" })
+      .mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 120_000), horses: simulation })
     db.race.updateMany.mockResolvedValue({ count: 0 })
     expect(await actions.completeRaceAction("r1")).toBeNull()
     expect(db.bet.update).not.toHaveBeenCalled()
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("a Player can't settle a Race that's still running", async () => {
+    db.race.findUnique
+      .mockResolvedValueOnce({ gameId: "g1" })
+      .mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 2000), horses: simulation })
+    expect(await actions.completeRaceAction("r1")).toBe("not-yet")
+    expect(db.race.updateMany).not.toHaveBeenCalled()
     expect(trigger).not.toHaveBeenCalled()
   })
 
@@ -346,5 +361,45 @@ describe("opening betting", () => {
     db.game.findUnique.mockResolvedValue(game())
     db.race.findMany.mockResolvedValue([{ status: "RACING" }])
     expect(await actions.openBettingAction("g1")).toBe("A race is already in progress.")
+  })
+})
+
+describe("finishing a Race by the clock (the TV, no sign-in)", () => {
+  const duration = raceDurationMs(buildRacePlan(planInputFrom(simulation)))
+  const racing = (msAgo: number) => ({ status: "RACING", startedAt: new Date(Date.now() - msAgo), horses: simulation })
+
+  beforeEach(() => { session.current = null })
+
+  it("does nothing before the Race has had time to run", async () => {
+    db.race.findUnique.mockResolvedValueOnce(racing(duration - 3000))
+    expect(await actions.finishRaceAction("r1")).toBe("not-yet")
+    expect(db.race.updateMany).not.toHaveBeenCalled()
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("settles once the Race is over, without anyone signed in", async () => {
+    db.race.findUnique
+      .mockResolvedValueOnce(racing(duration + 100))
+      .mockResolvedValueOnce({ ...race({ status: "COMPLETE" }), game: { ...game(), players: [{ id: "gp-sam", balance: 10000 }] }, bets: [] })
+    db.race.updateMany.mockResolvedValue({ count: 1 })
+    expect(await actions.finishRaceAction("r1")).toBe("done")
+    expect(db.race.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "r1", status: "RACING" } }))
+    expect(events()).toContain("race-completed")
+  })
+
+  it("a Race with unreadable plan data still settles, after a fixed minute", async () => {
+    db.race.findUnique.mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 30_000), horses: {} })
+    expect(await actions.finishRaceAction("r1")).toBe("not-yet")
+    db.race.findUnique
+      .mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 61_000), horses: {} })
+      .mockResolvedValueOnce({ ...race({ status: "COMPLETE" }), game: { ...game(), players: [] }, bets: [] })
+    db.race.updateMany.mockResolvedValue({ count: 1 })
+    expect(await actions.finishRaceAction("r1")).toBe("done")
+  })
+
+  it("is a no-op for a Race that's already settled", async () => {
+    db.race.findUnique.mockResolvedValueOnce({ status: "COMPLETE", startedAt: new Date(0), horses: simulation })
+    expect(await actions.finishRaceAction("r1")).toBe("done")
+    expect(db.race.updateMany).not.toHaveBeenCalled()
   })
 })
