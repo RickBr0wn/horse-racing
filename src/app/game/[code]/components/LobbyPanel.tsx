@@ -7,6 +7,7 @@ import { getPusherClient } from "@/lib/pusher-client"
 import { startGameAction } from "../actions"
 import { formatMoney } from "@/lib/format"
 import { ui } from "@/app/ui"
+import ConnectTv from "@/app/components/ConnectTv"
 
 type Player = { id: string; userId: string; name: string }
 
@@ -116,19 +117,23 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
           ))}
         </div>
 
-        {/* The shared screen: open this on the TV or a laptop everyone can see */}
-        <a
-          href={`/game/${game.code}/tv`}
-          target="_blank"
-          rel="noopener"
-          className="flex items-center justify-between gap-3 bg-white/10 hover:bg-white/20 rounded-2xl p-4 text-white transition-colors"
-        >
-          <span>
-            <span className="block font-semibold">📺 Open the TV screen</span>
-            <span className="block text-emerald-300 text-sm">Shows the join code, the parade ring and the races for the whole room.</span>
-          </span>
-          <span aria-hidden className="text-emerald-300">↗</span>
-        </a>
+        {/* The shared screen: the Host pairs a TV, or opens it on a laptop */}
+        {currentUserId === game.hostId ? (
+          <ConnectTv gameId={game.id} gameCode={game.code} />
+        ) : (
+          <a
+            href={`/game/${game.code}/tv`}
+            target="_blank"
+            rel="noopener"
+            className="flex items-center justify-between gap-3 bg-white/10 hover:bg-white/20 rounded-2xl p-4 text-white transition-colors"
+          >
+            <span>
+              <span className="block font-semibold">📺 Open the TV screen</span>
+              <span className="block text-emerald-300 text-sm">Shows the join code, the parade ring and the races for the whole room.</span>
+            </span>
+            <span aria-hidden className="text-emerald-300">↗</span>
+          </a>
+        )}
 
         {/* How it works */}
         <div className="bg-white/10 rounded-2xl p-5 space-y-2 text-sm text-emerald-100">

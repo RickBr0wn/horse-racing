@@ -32,10 +32,14 @@ const trigger = vi.hoisted(() => vi.fn())
 const session = vi.hoisted(() => ({ current: { user: { email: "host@example.com" } } as unknown }))
 
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
-vi.mock("@/lib/pusher", () => ({ pusher: { trigger } }))
+// Pusher's channel info: is a TV listening on this pairing channel?
+const channelInfo = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/pusher", () => ({ pusher: { trigger, get: channelInfo } }))
 vi.mock("@/auth", () => ({ auth: async () => session.current }))
 
+process.env.AUTH_SECRET ??= "test-secret"
 const actions = await import("./actions")
+const { pairChannelFor } = await import("@/lib/tv-pairing-server")
 
 const HOST = { id: "u-host", email: "host@example.com" }
 const SAM = { id: "u-sam", email: "sam@example.com" }
@@ -502,5 +506,49 @@ describe("finishing a Race by the clock (the TV, no sign-in)", () => {
     db.race.findUnique.mockResolvedValueOnce({ status: "COMPLETE", startedAt: new Date(0), horses: simulation })
     expect(await actions.finishRaceAction("r1")).toBe("done")
     expect(db.race.updateMany).not.toHaveBeenCalled()
+  })
+})
+
+describe("connecting a TV", () => {
+  const tvOn = (occupied: boolean) =>
+    channelInfo.mockResolvedValue({ ok: true, json: async () => ({ occupied }) })
+
+  beforeEach(() => {
+    signInAs(HOST)
+    db.game.findUnique.mockResolvedValue(game())
+  })
+
+  it("sends the TV showing that code into the Host's Game, on the code's secret channel", async () => {
+    tvOn(true)
+    const channelName = pairChannelFor("KMTX")
+    expect(await actions.connectTvAction("g1", " km-tx ")).toBeNull()
+    expect(channelInfo).toHaveBeenCalledWith({ path: `/channels/${channelName}`, params: {} })
+    expect(trigger).toHaveBeenCalledWith(channelName, "paired", { gameCode: game().code })
+  })
+
+  it("says when Pusher can't be reached, rather than blaming the letters", async () => {
+    channelInfo.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("We couldn't reach the TV just now. Try again in a moment.")
+    channelInfo.mockRejectedValue(new Error("network down"))
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("We couldn't reach the TV just now. Try again in a moment.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("only lets the Host do it", async () => {
+    signInAs(SAM)
+    tvOn(true)
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("Only the Host can connect a TV.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("says so when the letters can't be a code", async () => {
+    expect(await actions.connectTvAction("g1", "KM")).toBe("TV codes are 4 letters, like KMTX.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("says so when no TV is showing that code", async () => {
+    tvOn(false)
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("No TV is showing KMTX. Check the letters on the TV.")
+    expect(trigger).not.toHaveBeenCalled()
   })
 })

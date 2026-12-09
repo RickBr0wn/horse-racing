@@ -34,6 +34,9 @@ export default async function HomePage() {
           </Link>
         </div>
         <p className="mt-5 text-sm text-emerald-300">No real money, ever. Just bragging rights.</p>
+        <Link href="/tv" className={`${ui.link} mt-4 inline-flex min-h-11 items-center text-sm`}>
+          📺 Setting up the TV? Open the TV screen
+        </Link>
       </div>
     </main>
   )

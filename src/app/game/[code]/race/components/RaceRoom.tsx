@@ -23,6 +23,7 @@ import { artUrls } from "@/lib/race/cast"
 import { usePreloadImages } from "@/lib/hooks/usePreloadImages"
 import { ui } from "@/app/ui"
 import SoundToggle from "@/app/components/SoundToggle"
+import ConnectTv from "@/app/components/ConnectTv"
 import { usePhaseSounds } from "@/lib/sound/usePhaseSounds"
 
 type HorsePublic = PublicHorse
@@ -98,6 +99,7 @@ export default function RaceRoom({
     initialGameComplete ? finalStandings(initialPlayers) : null,
   )
   const [showLeaderboard, setShowLeaderboard] = useState(false)
+  const [showConnectTv, setShowConnectTv] = useState(false)
   const [endingBusy, setEndingBusy] = useState(false)
 
   useEffect(() => { raceRef.current = race }, [race])
@@ -247,9 +249,14 @@ export default function RaceRoom({
           <span className="text-emerald-400 text-sm">{raceLabel}</span>
           <div className="flex items-center gap-3">
             {isHost && (
-              <a href={`/game/${game.code}/tv`} target="_blank" rel="noopener" className="inline-flex items-center min-h-11 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-full px-4">
+              <button
+                type="button"
+                aria-expanded={showConnectTv}
+                onClick={() => setShowConnectTv((v) => !v)}
+                className="inline-flex items-center min-h-11 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-full px-4"
+              >
                 📺 TV
-              </a>
+              </button>
             )}
             <SoundToggle defaultOn={false} compact />
             <button
@@ -261,6 +268,7 @@ export default function RaceRoom({
             <span className="text-white text-sm font-medium">{currentPlayer.name}</span>
           </div>
         </div>
+        {isHost && showConnectTv && <ConnectTv gameId={game.id} gameCode={game.code} />}
         {showLeaderboard && (
           <LeaderboardOverlay
             players={players}
