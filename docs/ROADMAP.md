@@ -10,10 +10,10 @@ Sizes: **S** = one evening, **M** = a few sessions, **L** = a week or more. Each
 | 0 | Race engine v2 (scripts, chase cam, slow-mo) | L | | ✅ Done (#4 prototype, #5) |
 | 1 | Make the core loop solid | M | | ✅ Done (#7) |
 | 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | ✅ Done (#8) |
-| 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ Next: needs Rick |
+| 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ Next: needs Rich |
 | 4 | Design the Stable and stats (decide, then simulate) | M | 3 | ✅ Done ahead of the playtest, retune after (#9, #10) |
 | 5 | Build the Stable and stats engine | L | 4 | 🟡 In review (#10) |
-| 6 | Betting card deck: prototype, then build | M | 5 | 🟡 Prototype ready, needs Rick's verdict (#11) |
+| 6 | Betting card deck: prototype, then build | M | 5 | 🟡 Prototype ready, needs Rich's verdict (#11) |
 | 7 | Character art | L | style guide, runs in parallel | 🟡 Style chosen, 2 of 20 horses done (see docs/HANDOFF.md) |
 | 8 | Shared-screen polish and playtest #2 | M | 5, 6, 7 | ⬜ |
 

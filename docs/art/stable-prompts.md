@@ -2,7 +2,7 @@
 
 Paste each horse's first block into the same ChatGPT chat that drew Copper Kettle, then send its second block as the next message. One image per message: asking for two in one message makes ChatGPT combine them. Save the results as `<name>-run.png` and `<name>-portrait.png`.
 
-Done: 1 Copper Kettle (hero and style reference), 2 Silver Arrow.
+Done (in `approved/`): 1 Copper Kettle (hero and style reference), 2 Silver Arrow, 3 Iron Duke, 4 Lady Fortune, 5 Midnight Thunder, 6 Hay There, 7 Mane Attraction, 8 Gallop Poll, 9 Neigh Sayer, 10 Mince Pie Runner, 11 Christmas Cracker, 12 Mulled Wine.
 
 ## 3. Iron Duke
 Files: `iron-duke-run.png`, `iron-duke-portrait.png`

@@ -27,7 +27,7 @@ A web app for groups (family, friends) to play a shared horse racing betting gam
 
 | Concern | Choice | Reason |
 |---|---|---|
-| Framework | Next.js App Router + TypeScript | Rick's preferred stack |
+| Framework | Next.js App Router + TypeScript | Rich's preferred stack |
 | Database | Neon (PostgreSQL via Vercel Marketplace) | Managed, serverless-friendly |
 | ORM | Prisma | Works natively with Neon |
 | Auth | NextAuth.js (credentials provider) | Simple email+password for Phase 1 |

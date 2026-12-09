@@ -5,7 +5,7 @@
 - **Database:** all migrations applied, including `StableHorse`. Migrations now run over `DIRECT_URL`, Neon's direct connection rather than the pooler (see `prisma.config.ts`).
 - **Draft prototypes (never merge; they're the record):** #4 race animation, #9 Stable balance simulator, #11 card deck.
 
-## Waiting on Rick
+## Waiting on Rich
 1. **Character art (milestone 7):** generate horses 3 to 20 with ChatGPT. Instructions below.
 2. **Card deck verdict (milestone 6):** try `/prototype/card-deck` on #11's Vercel preview on a phone. Pick A (swipe deck), B (list + card) or C (carousel), or say which bits to combine.
 3. **Playtest #1 (milestone 3):** a full night with real people, whenever it can happen.
