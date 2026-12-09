@@ -6,6 +6,7 @@ Suggested loop prompt:
 > Work through docs/LOOP_PLAN.md: take the first unticked task, complete it to the quality bar, tick it, then continue. Stop only at a Rich-only gate.
 
 ## Notes for Rich (newest first)
+- **2026-12-09: #20 needs a migration, so it's yours to merge.** A refresh after the final standings got stuck on "waiting for the host to reveal the winner". #20 adds `Game.winnerRevealedAt`. Run `pnpm prisma migrate deploy`, merge #20, then `pnpm e2e e2e/full-night.spec.ts --project=phone`. Nothing else depends on it.
 - **2026-12-09: stray `public/artwork/` folder left in place.** It's untracked, so it won't be committed. It holds an older export of Copper Kettle (same size, different bytes from the approved files, saved at 01:03 that morning), so check you don't need it, then delete it. Claude's permission settings blocked deleting it: delete it yourself when convenient.
 - **2026-12-09: branch protection is not on.** GitHub only offers it (and rulesets) on public repos or GitHub Pro, and this repo is private on the free plan. Options: make the repo public, upgrade to Pro (about $4 a month), or live without it. Until then Claude checks `gh pr checks` itself and never merges a PR that isn't green.
 
@@ -41,6 +42,7 @@ _(newest last)_
 - 2026-12-09, #16: betting card deck (list plus card, variant B).
 - 2026-12-09, #17: TV screen, parade ring and onboarding copy (milestone 8).
 - 2026-12-09, #18: Race settlement in one transaction; concurrent callers skip the lock and retry.
+- 2026-12-09, #19: end-to-end test of a full night.
 
 ---
 
@@ -82,7 +84,7 @@ _(newest last)_
 
 ## F. Polish and hardening
 - [x] Settle a Race in one database transaction (status, payouts, Balances), so a crash midway can't leave it half paid. Raised in #17's review. (#18)
-- [ ] End-to-end smoke test of a full night (Host plus 3 Players, all Races, a Bailout, a Bet change, a refresh mid-Race, game end).
+- [x] End-to-end smoke test of a full night (Host plus 3 Players, all Races, a Bailout, a Bet change, a refresh mid-Race, game end). (#19; the bug it found is fixed in #20, waiting on a migration)
 - [ ] Accessibility pass: contrast on the dark green UI, focus states, screen-reader labels on odds and Bet buttons, tap targets at least 44px.
 - [ ] Copy pass: every screen in the game's voice, no em dashes, canonical domain terms.
 - [ ] Visual consistency pass: spacing, type scale and colours across lobby, betting, race, results, leaderboard and winner screens.
