@@ -46,7 +46,10 @@ export const STABLE_SIZE = 16
 export const FIELD_SIZE = 8
 
 // Fractional odds the bookie can offer, shortest first: [display, decimal]
+// Shortest prices exist so that a strong favourite still carries the bookie's
+// margin; clamping it at 6/4 made backing favourites a steady profit.
 const LADDER: [string, number][] = [
+  ["1/2", 1.5], ["4/6", 1 + 4 / 6], ["4/5", 1.8], ["10/11", 1 + 10 / 11], ["11/10", 2.1], ["5/4", 2.25],
   ["6/4", 2.5], ["7/4", 2.75], ["2/1", 3], ["9/4", 3.25], ["5/2", 3.5], ["11/4", 3.75], ["3/1", 4], ["7/2", 4.5],
   ["4/1", 5], ["9/2", 5.5], ["5/1", 6], ["11/2", 6.5], ["6/1", 7], ["13/2", 7.5], ["7/1", 8], ["8/1", 9], ["9/1", 10],
   ["10/1", 11], ["12/1", 13], ["14/1", 15], ["16/1", 17], ["20/1", 21], ["25/1", 26],

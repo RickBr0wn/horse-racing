@@ -12,10 +12,11 @@ Sizes: **S** = one evening, **M** = a few sessions, **L** = a week or more. Each
 | 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | ✅ Done (#8) |
 | 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ Next: needs Rich |
 | 4 | Design the Stable and stats (decide, then simulate) | M | 3 | ✅ Done ahead of the playtest, retune after (#9, #10) |
-| 5 | Build the Stable and stats engine | L | 4 | 🟡 In review (#10) |
-| 6 | Betting card deck: prototype, then build | M | 5 | 🟡 Prototype ready, needs Rich's verdict (#11) |
+| 5 | Build the Stable and stats engine | L | 4 | ✅ Done (#10) |
+| 6 | Betting card deck: prototype, then build | M | 5 | ✅ Done: variant B, list plus card (#11 prototype, #16) |
 | 7 | Character art | L | style guide, runs in parallel | 🟡 Built (#13, #14, #15): pipeline, fixed cast, art in the race and on the cards. 12 of 20 horses drawn, the rest show placeholders until Rich adds them |
 | 8 | Shared-screen polish and playtest #2 | M | 5, 6, 7 | 🟡 Built (#17), playtest #2 needs Rich |
+| 9 | Release polish: CI, hardening, accessibility, copy, look, sound | L | 8 | ✅ Done (#12, #18 to #26) |
 
 Milestones 1 to 3 give us a **complete, playable game** with today's horses. Everything after that makes the bets meaningful.
 
@@ -70,17 +71,17 @@ Decide before building. This changes the domain model, so the decisions go into 
 - [x] Tests covering the targets from milestone 4.
 
 ## 6. Betting card deck (M)
-- [ ] UI prototype with 2 or 3 versions to try on a phone: (A) swipe right to shortlist, then compare the shortlist; (B) plain list, tap a horse for its card; (C) sideways carousel with the odds always visible.
-- [ ] Verdict, then build the winner.
-- [ ] Card front: art, name, odds, form, running-style icon, a joke line. Flip side: stats in plain words and a tip.
-- [ ] Fast path for people who don't want to read: jump straight to a list.
+- [x] UI prototype with 2 or 3 versions to try on a phone: (A) swipe right to shortlist, then compare the shortlist; (B) plain list, tap a horse for its card; (C) sideways carousel with the odds always visible. (#11)
+- [x] Verdict, then build the winner: B. (#16)
+- [x] Card front: art, name, odds, form, running-style icon, a joke line. Flip side: stats in plain words and a tip. (#16)
+- [x] Fast path for people who don't want to read: jump straight to a list. (#16)
 - [ ] Riders only if they affect the result. Otherwise a fun line on the horse's card.
 
 ## 7. Character art (L, made with Claude and ChatGPT, runs in parallel)
 - [x] Style guide: one hero character finished first and used as the reference for every other character.
-- [ ] Format spec: what the code needs (run cycle frames or separate parts, sizes, card portrait, head-only icon).
-- [ ] The full Stable, matching the style guide.
-- [ ] Replace the SVG placeholder runners and add the card art.
+- [x] Format spec: what the code needs (run cycle frames or separate parts, sizes, card portrait, head-only icon). (#13)
+- [ ] The full Stable, matching the style guide: 12 of 20 approved, 13 Turkey Trot onwards still to draw.
+- [x] Replace the SVG placeholder runners and add the card art (horses without art keep the placeholder until theirs lands). (#15)
 
 Can start at any time. It only needs to be ready by milestone 8.
 
@@ -90,10 +91,21 @@ Can start at any time. It only needs to be ready by milestone 8.
 - [x] Onboarding copy, and making clear no real money is involved. (#17)
 - [ ] Playtest #2, compared against the notes from playtest #1.
 
+## 9. Release polish (L, the unattended loop in docs/LOOP_PLAN.md)
+- [x] CI, coverage, server action tests, Playwright. (#12)
+- [x] Race settlement in one transaction. (#18)
+- [x] End-to-end test of a full night. (#19), and the refresh bug it found. (#20)
+- [x] Accessibility pass, WCAG 2.2 AA. (#21)
+- [x] Copy pass. (#22)
+- [x] Visual consistency pass. (#23)
+- [x] Welcome screens. (#24)
+- [x] Sound: crowd, hooves, bell, fanfare, and a commentator. (#25)
+- [x] Final review over everything: Stable creation race and favourite odds fixed. (#26)
+
 ---
 
 ## Backlog (not scheduled)
-- Sound: race-call audio, crowd noise building into the slow-motion finish.
+- A real racecaller voice for the commentator (a paid AI voice; only `src/lib/sound/voice.ts` changes).
 - Permanent cast with lifetime form and stats across Games.
 - Secret tips: some Players privately get inside information.
 - More bet types (deferred in PLAN.md).

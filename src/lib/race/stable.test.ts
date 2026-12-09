@@ -20,7 +20,7 @@ function stableFrom(seed: number): StableHorseStats[] {
 function playNights(nights: number) {
   const rand = createRng(99)
   let races = 0, favWins = 0, longshotWins = 0, goingLoverWins = 0
-  const returned = { sharp: 0, random: 0 }
+  const returned = { sharp: 0, random: 0, favourite: 0 }
   let sharpNightWins = 0
   for (let n = 0; n < nights; n++) {
     const stable = stableFrom(n + 1)
@@ -47,6 +47,8 @@ function playNights(nights: number) {
       const p = winChances(adjusted, TUNING.luck)
       const sharp = sim.horses[p.reduce((bi, pi, i) => (pi * sim.horses[i].decimalOdds > p[bi] * sim.horses[bi].decimalOdds ? i : bi), 0)]
       const random = sim.horses[Math.floor(rand() * sim.horses.length)]
+      const favEw = settleEachWay(5000, fav.decimalOdds, fav.finishPosition!)
+      returned.favourite += favEw.winPayout + favEw.placePayout
       for (const [who, h] of [["sharp", sharp], ["random", random]] as const) {
         const { winPayout, placePayout } = settleEachWay(5000, h.decimalOdds, h.finishPosition!)
         returned[who] += winPayout + placePayout
@@ -63,6 +65,7 @@ function playNights(nights: number) {
     goingLoverWinRate: goingLoverWins / races,
     sharpReturn: returned.sharp / staked,
     randomReturn: returned.random / staked,
+    favouriteReturn: returned.favourite / staked,
     sharpBeatsRandom: sharpNightWins / nights,
   }
 }
@@ -81,6 +84,10 @@ describe("Stable balance (targets from the stable-stats prototype, preset B)", (
 
   it("the going visibly matters (25% would mean it doesn't)", () => {
     expect(r.goingLoverWinRate).toBeGreaterThan(0.32)
+  })
+
+  it("blindly backing the favourite loses money: the bookie's margin reaches short prices too", () => {
+    expect(r.favouriteReturn).toBeLessThan(1)
   })
 
   it("reading the card gives an edge, not a lock", () => {
@@ -102,12 +109,12 @@ describe("simulateStableRace", () => {
     expect(a.horses.map((h) => h.odds)).toEqual(b.horses.map((h) => h.odds))
   })
 
-  it("runs 8 horses with consistent finishing positions and odds within 6/4 to 25/1", () => {
+  it("runs 8 horses with consistent finishing positions and odds within 1/2 to 25/1", () => {
     const sim = simulateStableRace(stable, { runs: {}, form: {} }, 7)
     expect(sim.horses).toHaveLength(8)
     sim.finishOrder.forEach((id, i) => expect(sim.horses.find((h) => h.id === id)!.finishPosition).toBe(i + 1))
     for (const h of sim.horses) {
-      expect(h.decimalOdds).toBeGreaterThanOrEqual(2.5)
+      expect(h.decimalOdds).toBeGreaterThanOrEqual(1.5)
       expect(h.decimalOdds).toBeLessThanOrEqual(26)
     }
   })
