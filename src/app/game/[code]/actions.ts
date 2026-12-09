@@ -7,7 +7,7 @@ import { simulateRace } from "@/lib/race/simulate"
 import type { RaceSimulation } from "@/lib/race/types"
 import { planInputFrom } from "@/lib/race/race-plan"
 import {
-  BAILOUT_AMOUNT, MIN_STAKE, needsBailout, settleEachWay, summariseRace, toPublicHorse, type SettledBet,
+  BAILOUT_AMOUNT, MIN_STAKE, finalStandings, needsBailout, settleEachWay, summariseRace, toPublicHorse, type SettledBet,
 } from "@/lib/race/settlement"
 
 // Every status change below is a conditional update ("only if it's still in
@@ -136,6 +136,48 @@ export async function passBetAction(raceId: string) {
   return recordBet(raceId, { horseId: "", stake: 0, passed: true })
 }
 
+// Change a Bet (or turn a Pass into a Bet) while the Betting Window is open.
+// The status filter makes the check and the change one database operation.
+export async function changeBetAction(raceId: string, horseId: string, stake: number): Promise<string | null> {
+  const user = await getCurrentUser()
+  if (!user) return "You must be signed in."
+  const race = await prisma.race.findUnique({ where: { id: raceId } })
+  if (!race) return "Race not found."
+  const gamePlayer = await prisma.gamePlayer.findUnique({
+    where: { gameId_userId: { gameId: race.gameId, userId: user.id } },
+  })
+  if (!gamePlayer) return "You are not in this game."
+  const horse = (race.horses as unknown as RaceSimulation).horses.find((h) => h.id === horseId)
+  if (!horse) return "Invalid horse selection."
+  if (!Number.isInteger(stake) || stake < MIN_STAKE) return "Minimum bet is £10."
+  if (stake > gamePlayer.balance) return "Insufficient balance."
+
+  const changed = await prisma.bet.updateMany({
+    where: { raceId, gamePlayerId: gamePlayer.id, race: { status: "BETTING_OPEN" } },
+    data: { horseId, stake, passed: false },
+  })
+  return changed.count === 0 ? "Betting has closed." : null
+}
+
+// Withdraw a Bet or Pass. The Player's tick disappears and they can act again.
+export async function cancelBetAction(raceId: string): Promise<string | null> {
+  const user = await getCurrentUser()
+  if (!user) return "You must be signed in."
+  const race = await prisma.race.findUnique({ where: { id: raceId }, include: { game: true } })
+  if (!race) return "Race not found."
+  const gamePlayer = await prisma.gamePlayer.findUnique({
+    where: { gameId_userId: { gameId: race.gameId, userId: user.id } },
+  })
+  if (!gamePlayer) return "You are not in this game."
+
+  const removed = await prisma.bet.deleteMany({
+    where: { raceId, gamePlayerId: gamePlayer.id, race: { status: "BETTING_OPEN" } },
+  })
+  if (removed.count === 0) return "Betting has closed."
+  await pusher.trigger(channel(race.game.code), "bet-cancelled", { gamePlayerId: gamePlayer.id })
+  return null
+}
+
 export async function closeBettingAction(raceId: string): Promise<string | null> {
   const user = await getCurrentUser()
   if (!user) return "You must be signed in."
@@ -229,10 +271,48 @@ export async function completeRaceAction(raceId: string): Promise<string | null>
       .map((p) => prisma.gamePlayer.update({ where: { id: p.id }, data: { balance: balances[p.id] } })),
   )
 
+  // After the final Race the Game is over; the Host reveals the winner next
+  const gameComplete = race.raceNumber >= race.game.raceCount
+  if (gameComplete) {
+    await prisma.game.updateMany({ where: { id: race.gameId, status: "ACTIVE" }, data: { status: "COMPLETE" } })
+  }
+
   await pusher.trigger(channel(race.game.code), "race-completed", {
     ...summariseRace(simulation, settled),
     updatedBalances: balances,
     bailedOut,
+    gameComplete,
+  })
+  return null
+}
+
+// Returns the Game, or an error message for the Host to see
+async function hostOfCompleteGame(gameId: string) {
+  const user = await getCurrentUser()
+  if (!user) return "You must be signed in."
+  const game = await prisma.game.findUnique({ where: { id: gameId }, include: { players: { include: { user: true } } } })
+  if (!game) return "Game not found."
+  if (game.hostId !== user.id) return "Only the host can do that."
+  if (game.status !== "COMPLETE") return "The game isn't over yet."
+  return game
+}
+
+// Host's big moment: every screen shows the winner, with confetti
+export async function revealWinnerAction(gameId: string): Promise<string | null> {
+  const game = await hostOfCompleteGame(gameId)
+  if (typeof game === "string") return game
+  await pusher.trigger(channel(game.code), "winner-revealed", {
+    standings: finalStandings(game.players.map((p) => ({ id: p.id, name: p.user.name, balance: p.balance }))),
+  })
+  return null
+}
+
+// Host dismisses the winner screen: everyone moves to the final standings
+export async function showStandingsAction(gameId: string): Promise<string | null> {
+  const game = await hostOfCompleteGame(gameId)
+  if (typeof game === "string") return game
+  await pusher.trigger(channel(game.code), "final-standings", {
+    standings: finalStandings(game.players.map((p) => ({ id: p.id, name: p.user.name, balance: p.balance }))),
   })
   return null
 }

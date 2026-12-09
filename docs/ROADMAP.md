@@ -9,8 +9,8 @@ Sizes: **S** = one evening, **M** = a few sessions, **L** = a week or more. Each
 |---|---|---|---|---|
 | 0 | Race engine v2 (scripts, chase cam, slow-mo) | L | | ✅ Done (#4 prototype, #5) |
 | 1 | Make the core loop solid | M | | 🟡 In review (#7) |
-| 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | ⬜ Next |
-| 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ |
+| 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | 🟡 In review (#8) |
+| 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ Next: needs Rick |
 | 4 | Design the Stable and stats (decide, then simulate) | M | 3 | ⬜ |
 | 5 | Build the Stable and stats engine | L | 4 | ⬜ |
 | 6 | Betting card deck: prototype, then build | M | 5 | ⬜ |
@@ -36,10 +36,10 @@ Bugs found in the project review. These would bite during a real game.
 ## 2. Finish the night (M)
 The rest of Phase 1 from PLAN.md.
 
-- [ ] Game End: set the Game to `COMPLETE`, fire a `game-ended` event, winner screen with confetti, final standings.
-- [ ] Leaderboard button available at any time.
-- [ ] Change or cancel a Bet while the Betting Window is open (CONTEXT.md promises this).
-- [ ] Results and leaderboard readable on the shared screen.
+- [x] Game End: set the Game to `COMPLETE`, fire a `game-ended` event, winner screen with confetti, final standings.
+- [x] Leaderboard button available at any time.
+- [x] Change or cancel a Bet while the Betting Window is open (CONTEXT.md promises this).
+- [x] Results and leaderboard readable on the shared screen.
 
 **Done when:** a Game runs from Lobby to winner screen with no dead ends.
 

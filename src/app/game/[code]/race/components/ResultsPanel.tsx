@@ -20,6 +20,9 @@ type Props = {
   isHost: boolean
   onOpenNextRace: () => void
   openingNextRace: boolean
+  gameComplete: boolean
+  onRevealWinner: () => void
+  revealing: boolean
 }
 
 function ordinal(n: number) {
@@ -29,6 +32,7 @@ function ordinal(n: number) {
 export default function ResultsPanel({
   raceNumber, raceCount, finishOrderHorses, results, updatedBalances, bailedOut,
   players, currentPlayerId, isHost, onOpenNextRace, openingNextRace,
+  gameComplete, onRevealWinner, revealing,
 }: Props) {
   const myResult = results.find((r) => r.gamePlayerId === currentPlayerId)
   const myNet = myResult && !myResult.passed
@@ -49,8 +53,6 @@ export default function ResultsPanel({
   }
 
   const isLastRace = raceNumber >= raceCount
-  const winner = leaderboard[0]
-  const winnerBalance = updatedBalances[winner?.id ?? ""] ?? winner?.balance ?? 0
 
   return (
     <div className="space-y-5">
@@ -59,6 +61,7 @@ export default function ResultsPanel({
         <p className="text-emerald-400 text-xs uppercase tracking-wide font-medium">Results</p>
       </div>
 
+      <div className="grid gap-5 lg:grid-cols-2 items-start">
       {/* Finish order */}
       <div className="bg-white/10 rounded-2xl p-5">
         <p className="text-emerald-300 text-sm font-medium mb-3">Finish order</p>
@@ -83,6 +86,7 @@ export default function ResultsPanel({
         </div>
       </div>
 
+      <div className="space-y-5">
       {/* My result */}
       {myResult && (
         <div className={`rounded-2xl p-5 ${
@@ -98,7 +102,7 @@ export default function ResultsPanel({
           ) : (
             <>
               <p className="text-white/70 text-sm">
-                {myResult.horseName} — {ordinal(myResult.finishPosition)}
+                {myResult.horseName}: {ordinal(myResult.finishPosition)}
               </p>
               <p className={`text-3xl font-bold mt-1 ${myNet > 0 ? "text-emerald-400" : "text-red-400"}`}>
                 {myNet >= 0 ? "+" : ""}{formatMoney(myNet)}
@@ -149,15 +153,21 @@ export default function ResultsPanel({
         </div>
       </div>
 
-      {/* Game end */}
-      {isLastRace && (
-        <div className="bg-amber-400/10 border border-amber-400/30 rounded-2xl p-5 text-center space-y-1">
-          <p className="text-3xl">🏆</p>
-          <p className="text-white font-bold text-lg">Race Night Complete!</p>
-          <p className="text-amber-400 text-sm">
-            {winner?.name} wins with {formatMoney(winnerBalance)}
-          </p>
-        </div>
+      </div>
+      </div>
+
+      {/* Game end: the Host reveals the winner on every screen */}
+      {isLastRace && isHost && (
+        <button
+          onClick={onRevealWinner}
+          disabled={revealing || !gameComplete}
+          className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+        >
+          {revealing ? "Drumroll..." : "Reveal the winner 🏆"}
+        </button>
+      )}
+      {isLastRace && !isHost && (
+        <p className="text-center text-amber-300 text-sm">That was the final race. Waiting for the host to reveal the winner...</p>
       )}
 
       {/* Host: next race or done */}
@@ -167,7 +177,7 @@ export default function ResultsPanel({
           disabled={openingNextRace}
           className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
         >
-          {openingNextRace ? "Opening..." : `Open Betting — Race ${raceNumber + 1}`}
+          {openingNextRace ? "Opening..." : `Open Betting: Race ${raceNumber + 1}`}
         </button>
       )}
 

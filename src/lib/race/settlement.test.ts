@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { settleEachWay, needsBailout, summariseRace, toPublicHorse, MIN_STAKE } from "./settlement"
+import { settleEachWay, needsBailout, summariseRace, toPublicHorse, finalStandings, MIN_STAKE } from "./settlement"
 import type { RaceSimulation } from "./types"
 
 describe("each-way settlement", () => {
@@ -48,4 +48,23 @@ it("summarises results, including passes", () => {
   expect(finishOrderHorses.map((h) => h.horseName)).toEqual(["Bravo", "Alpha"])
   expect(results[0]).toMatchObject({ horseName: "Alpha", finishPosition: 2, placePayout: 1500 })
   expect(results[1]).toMatchObject({ passed: true, finishPosition: 0 })
+})
+
+describe("final standings", () => {
+  it("ranks by balance with one winner", () => {
+    const s = finalStandings([
+      { id: "a", name: "Ann", balance: 500 },
+      { id: "b", name: "Bob", balance: 900 },
+      { id: "c", name: "Cat", balance: 100 },
+    ])
+    expect(s.map((p) => [p.name, p.rank, p.winner])).toEqual([["Bob", 1, true], ["Ann", 2, false], ["Cat", 3, false]])
+  })
+  it("ties share a rank and both win", () => {
+    const s = finalStandings([
+      { id: "a", name: "Ann", balance: 900 },
+      { id: "b", name: "Bob", balance: 900 },
+      { id: "c", name: "Cat", balance: 100 },
+    ])
+    expect(s.map((p) => [p.rank, p.winner])).toEqual([[1, true], [1, true], [3, false]])
+  })
 })

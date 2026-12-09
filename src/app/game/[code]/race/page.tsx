@@ -59,6 +59,7 @@ export default async function RacePage({ params }: Props) {
   let initialBetSummaries: BetSummary[] | null = null
   let initialRunningRace: { plan: RacePlanInput; elapsedMs: number } | null = null
   let initialResult: ResultData | null = null
+  let initialMyBet: { horseId: string; stake: number; passed: boolean } | null = null
 
   if (currentRace) {
     const simulation = currentRace.horses as unknown as RaceSimulation
@@ -85,6 +86,8 @@ export default async function RacePage({ params }: Props) {
     })
 
     initialBettedIds = bets.map((b) => b.gamePlayerId)
+    const mine = bets.find((b) => b.gamePlayerId === gamePlayer.id)
+    if (mine) initialMyBet = { horseId: mine.horseId, stake: mine.stake, passed: mine.passed }
 
     if (currentRace.status !== "BETTING_OPEN") {
       initialBetSummaries = bets.map((bet) => {
@@ -143,7 +146,7 @@ export default async function RacePage({ params }: Props) {
 
   return (
     <RaceRoom
-      game={{ id: game.id, code: game.code, raceCount: game.raceCount, hostId: game.hostId }}
+      game={{ id: game.id, code: game.code, raceCount: game.raceCount, hostId: game.hostId, startingMoney: game.startingMoney }}
       currentPlayer={{ id: gamePlayer.id, userId: gamePlayer.userId, name: user.name, balance: gamePlayer.balance }}
       players={players}
       isHost={game.hostId === user.id}
@@ -153,6 +156,8 @@ export default async function RacePage({ params }: Props) {
       initialBettingHistory={initialBettingHistory}
       initialRunningRace={initialRunningRace}
       initialResult={initialResult}
+      initialMyBet={initialMyBet}
+      initialGameComplete={game.status === "COMPLETE"}
     />
   )
 }

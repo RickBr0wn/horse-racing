@@ -73,3 +73,17 @@ export function summariseRace(simulation: RaceSimulation, bets: SettledBet[]) {
   }))
   return { finishOrderHorses, results }
 }
+
+export type Standing = { id: string; name: string; balance: number; rank: number; winner: boolean }
+
+// Players ranked by Balance. Equal Balances share a rank; everyone on the top
+// Balance is a winner (ties happen).
+export function finalStandings(players: { id: string; name: string; balance: number }[]): Standing[] {
+  const sorted = [...players].sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name))
+  const top = sorted[0]?.balance
+  return sorted.map((p) => ({
+    ...p,
+    rank: sorted.findIndex((q) => q.balance === p.balance) + 1,
+    winner: p.balance === top,
+  }))
+}
