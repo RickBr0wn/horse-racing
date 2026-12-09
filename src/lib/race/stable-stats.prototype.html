@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE: Stable and stats</title>
+<style>
+  :root { --accent: #d97706; --ink: #1c1917; --muted: #78716c; --line: #e7e5e4; --bg: #fafaf9; --good: #15803d; --bad: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 32px 0 8px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #fff; background: var(--accent); padding: 2px 8px; border-radius: 99px; margin-bottom: 8px; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .grid { display: grid; gap: 16px; }
+  .cols-2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 800px) { .cols-2 { grid-template-columns: 1fr; } }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tabs button { border: 1px solid var(--line); background: #fff; padding: 8px 14px; border-radius: 99px; cursor: pointer; font: inherit; }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.act { background: var(--accent); color: #fff; border: 0; padding: 9px 16px; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.act.secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  button.act:disabled { opacity: .4; cursor: default; }
+  label.slider { display: grid; grid-template-columns: 210px 1fr 48px; align-items: center; gap: 10px; margin: 6px 0; }
+  label.slider small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pos { color: var(--good); font-weight: 600; } .neg { color: var(--bad); font-weight: 600; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; }
+  .card h4 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; }
+  .card .odds { color: var(--accent); }
+  .card ul { margin: 6px 0 0; padding-left: 16px; color: #44403c; font-size: 13px; }
+  .card.win { border-color: var(--good); box-shadow: 0 0 0 2px #bbf7d0; }
+  .card .why { margin-top: 6px; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 6px; }
+  .note { font-size: 13px; color: var(--muted); }
+  .verdict { border-left: 4px solid var(--accent); padding: 8px 12px; background: #fffbeb; border-radius: 0 8px 8px 0; margin-top: 10px; }
+  .steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .changed { background: #fef3c7; }
+</style>
+</head>
+<body>
+<main>
+  <span class="tag">PROTOTYPE · THROWAWAY</span>
+  <h1>Stable and stats: how much should reading the card matter?</h1>
+  <p class="lead">
+    Every horse belongs to tonight's <b>Stable</b> and has a running style, stamina, a favourite going and a hidden ability.
+    Each Race has a <b>going</b> (firm to heavy) and a <b>distance</b>. Those decide who is strong today, then luck decides the rest.
+    The <b>bookie</b> sets odds from the same facts but underrates some of them (its <i>blind spots</i>), so someone who reads the
+    card can sometimes find a horse that's better than its price. The question: <b>how big should that edge be?</b>
+    Big enough that reading the card feels worth it, small enough that upsets keep happening and anyone can win the night.
+  </p>
+
+  <h2>1. The options (guided)</h2>
+  <div class="tabs" id="presetTabs"></div>
+  <div class="panel" id="presetPanel"></div>
+
+  <h2>2. Free play: tune the numbers</h2>
+  <div class="grid cols-2">
+    <div class="panel" id="sliders"></div>
+    <div class="panel">
+      <p style="margin-top:0"><b>Simulate many nights</b> with these settings. Each night: 6 Races, 4 Players, £1,000 each, £50 each-way per Race.</p>
+      <div class="steps">
+        <button class="act" id="simBtn">Simulate 2,000 nights</button>
+        <button class="act secondary" id="raceBtn">Run one race</button>
+      </div>
+      <div id="simOut" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <h2 id="raceTitle">3. One race, explained</h2>
+  <div class="panel" id="raceOut"><p class="note">Press <b>Run one race</b> to see the cards, then the result and why it happened.</p></div>
+</main>
+
+<script>
+/* =====================================================================
+   PURE MODEL. No DOM in here. This is the part that lifts into
+   src/lib/race/ once a preset is chosen.
+   ===================================================================== */
+const StableModel = (() => {
+  const GOINGS = ["Firm", "Good", "Soft", "Heavy"]
+  const DISTANCES = ["Sprint", "Mile", "Marathon"]
+  const STYLES = ["Front-runner", "Stalker", "Closer"]
+  const STAMINA = ["Short runner", "All-rounder", "Stayer"]
+  const NAMES = ["Biscuit", "Big Derek", "Clip Clop Kate", "Neigh-ville", "The Duchess", "Trotsky", "Mr Pickles", "Dash Hound",
+    "Hay There", "Mane Attraction", "Turkey Trot", "Jingle Legs", "Iron Duke", "Lady Fortune", "Red Baron", "Silver Arrow",
+    "Gallop Poll", "Neigh Sayer", "Copper Kettle", "Mulled Wine"]
+  // Fractional odds ladder: [label, decimal]
+  const LADDER = [["6/4",2.5],["7/4",2.75],["2/1",3],["9/4",3.25],["5/2",3.5],["11/4",3.75],["3/1",4],["7/2",4.5],["4/1",5],["9/2",5.5],
+    ["5/1",6],["11/2",6.5],["6/1",7],["13/2",7.5],["7/1",8],["8/1",9],["9/1",10],["10/1",11],["12/1",13],["14/1",15],["16/1",17],
+    ["20/1",21],["25/1",26],["33/1",34]]
+
+  function rng(seed) {
+    let s = seed >>> 0
+    return () => {
+      s = (s + 0x6d2b79f5) >>> 0
+      let t = s
+      t = Math.imul(t ^ (t >>> 15), t | 1)
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+  }
+  const gumbel = (rand) => -Math.log(-Math.log(rand() * 0.999999 + 0.0000005))
+  const normal = (rand) => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand())
+
+  function makeStable(rand, size) {
+    const names = [...NAMES].sort(() => rand() - 0.5).slice(0, size)
+    return names.map((name, i) => ({
+      id: "h" + i,
+      name,
+      style: Math.floor(rand() * 3),
+      stamina: Math.floor(rand() * 3),
+      likesGoing: Math.floor(rand() * 4),
+      ability: rand(),                  // hidden, 0..1
+      consistency: 0.75 + rand() * 0.5, // hidden: how much luck swings this horse
+    }))
+  }
+
+  function makeConditions(rand) {
+    return { going: Math.floor(rand() * 4), distance: Math.floor(rand() * 3) }
+  }
+
+  // How well the horse suits today: going -1.5..+1, distance -1..+1
+  function goingFit(h, c) { return [1, 0, -1, -1.5][Math.abs(h.likesGoing - c.going)] }
+  function distanceFit(h, c) {
+    const table = [[1, 0, -1], [0, 0.5, 0], [-1, 0, 1]] // stamina x distance
+    return table[h.stamina][c.distance]
+  }
+
+  // True strength today. Luck (Gumbel noise) is added at race time.
+  function strength(h, c, k) {
+    return k.abilitySpread * h.ability + k.going * goingFit(h, c) + k.distance * distanceFit(h, c)
+  }
+
+  // Win chances implied by a set of strengths (exact for Gumbel luck)
+  function softmax(xs, luck) {
+    const m = Math.max(...xs)
+    const e = xs.map((x) => Math.exp((x - m) / luck))
+    const s = e.reduce((a, b) => a + b, 0)
+    return e.map((v) => v / s)
+  }
+
+  function toLadder(decimal) {
+    let best = LADDER[0]
+    for (const step of LADDER) if (Math.abs(step[1] - decimal) < Math.abs(best[1] - decimal)) best = step
+    return { label: best[0], decimal: best[1] }
+  }
+
+  // The bookie sees ability (roughly) and only part of the going/distance effect
+  function priceField(field, c, k, rand) {
+    const perceived = field.map((h) =>
+      k.abilitySpread * (h.ability + normal(rand) * k.bookieNoise) +
+      (1 - k.blindGoing) * k.going * goingFit(h, c) +
+      (1 - k.blindDistance) * k.distance * distanceFit(h, c))
+    const p = softmax(perceived, k.luck)
+    return p.map((pi) => toLadder(1 / (pi * k.overround)))
+  }
+
+  function runRace(field, c, k, rand) {
+    const perf = field.map((h) => ({ id: h.id, score: strength(h, c, k) + gumbel(rand) * k.luck * h.consistency }))
+    return perf.sort((a, b) => b.score - a.score).map((p) => p.id)
+  }
+
+  // Each-way, same rules as the game: half win, half place (1/4 odds, top 3)
+  function payout(stake, decimal, position) {
+    const half = stake / 2
+    const win = position === 1 ? half * decimal : 0
+    const place = position >= 1 && position <= 3 ? half * ((decimal - 1) / 4 + 1) : 0
+    return win + place
+  }
+
+  // ---- Players. Each picks one horse from what's on the card. ----
+  const STRATEGIES = {
+    random: { label: "Random picker", blurb: "Picks a name they like." },
+    favourite: { label: "Favourite backer", blurb: "Always backs the shortest odds." },
+    casual: { label: "Casual reader", blurb: "Backs the best-priced horse that likes today's going." },
+    sharp: { label: "Sharp reader", blurb: "Weighs going and distance against the odds, backs the best value." },
+  }
+
+  function choose(strategy, field, odds, c, k, rand) {
+    if (strategy === "random") return Math.floor(rand() * field.length)
+    if (strategy === "favourite") return odds.reduce((bi, o, i) => (o.decimal < odds[bi].decimal ? i : bi), 0)
+    if (strategy === "casual") {
+      const liked = field.map((h, i) => i).filter((i) => field[i].likesGoing === c.going)
+      const pool = liked.length ? liked : field.map((_, i) => i)
+      return pool.reduce((bi, i) => (odds[i].decimal < odds[bi].decimal ? i : bi), pool[0])
+    }
+    // sharp: start from the bookie's view (the odds), add back what the bookie underrates
+    const implied = odds.map((o) => k.luck * Math.log(1 / o.decimal))
+    const adjusted = field.map((h, i) => implied[i] + k.blindGoing * k.going * goingFit(h, c) + k.blindDistance * k.distance * distanceFit(h, c))
+    const p = softmax(adjusted, k.luck)
+    return p.reduce((bi, pi, i) => (pi * odds[i].decimal > p[bi] * odds[bi].decimal ? i : bi), 0)
+  }
+
+  // Pick 8 runners, favouring horses that have run least tonight
+  function pickField(stable, runs, rand) {
+    return [...stable].sort((a, b) => (runs[a.id] - runs[b.id]) || (rand() - 0.5)).slice(0, 8)
+  }
+
+  function simulateNights(k, nights, seed) {
+    const rand = rng(seed)
+    const strategies = Object.keys(STRATEGIES)
+    const staked = Object.fromEntries(strategies.map((s) => [s, 0]))
+    const returned = Object.fromEntries(strategies.map((s) => [s, 0]))
+    const nightWins = Object.fromEntries(strategies.map((s) => [s, 0]))
+    let races = 0, favWins = 0, longshotWins = 0, goingLoverWins = 0, formHolds = 0, formChances = 0
+
+    for (let n = 0; n < nights; n++) {
+      const stable = makeStable(rand, k.stableSize)
+      const runs = Object.fromEntries(stable.map((h) => [h.id, 0]))
+      const lastPos = {}
+      const balance = Object.fromEntries(strategies.map((s) => [s, 1000]))
+      for (let r = 0; r < 6; r++) {
+        const field = pickField(stable, runs, rand)
+        field.forEach((h) => runs[h.id]++)
+        const c = makeConditions(rand)
+        const odds = priceField(field, c, k, rand)
+        const order = runRace(field, c, k, rand)
+        const posOf = (id) => order.indexOf(id) + 1
+        races++
+        const winner = field.find((h) => h.id === order[0])
+        const wi = field.indexOf(winner)
+        const favI = odds.reduce((bi, o, i) => (o.decimal < odds[bi].decimal ? i : bi), 0)
+        if (wi === favI) favWins++
+        if (odds[wi].decimal >= 11) longshotWins++
+        if (winner.likesGoing === c.going) goingLoverWins++
+        // does a horse that won earlier tonight finish top 3 next time?
+        field.forEach((h) => { if (lastPos[h.id] === 1) { formChances++; if (posOf(h.id) <= 3) formHolds++ } })
+        field.forEach((h) => { lastPos[h.id] = posOf(h.id) })
+        for (const s of strategies) {
+          const pick = choose(s, field, odds, c, k, rand)
+          const back = payout(50, odds[pick].decimal, posOf(field[pick].id))
+          staked[s] += 50; returned[s] += back
+          balance[s] += back - 50
+        }
+      }
+      const top = Math.max(...strategies.map((s) => balance[s]))
+      const winners = strategies.filter((s) => balance[s] === top)
+      winners.forEach((s) => (nightWins[s] += 1 / winners.length))
+    }
+
+    return {
+      favouriteWinRate: favWins / races,
+      longshotWinRate: longshotWins / races,
+      goingLoverWinRate: goingLoverWins / races,
+      formHoldRate: formChances ? formHolds / formChances : 0,
+      strategies: strategies.map((s) => ({
+        key: s, ...STRATEGIES[s],
+        returnPer100: (returned[s] / staked[s]) * 100,
+        nightWinShare: nightWins[s] / nights,
+      })),
+    }
+  }
+
+  // One race with everything needed to explain it afterwards
+  function explainRace(k, seed) {
+    const rand = rng(seed)
+    const stable = makeStable(rand, k.stableSize)
+    const runs = Object.fromEntries(stable.map((h) => [h.id, Math.floor(rand() * 2)]))
+    const field = pickField(stable, runs, rand)
+    const c = makeConditions(rand)
+    const odds = priceField(field, c, k, rand)
+    const order = runRace(field, c, k, rand)
+    const trueP = softmax(field.map((h) => strength(h, c, k)), k.luck)
+    const picks = Object.fromEntries(Object.keys(STRATEGIES).map((s) => [s, field[choose(s, field, odds, c, k, rand)].id]))
+    const form = Object.fromEntries(field.map((h) => [h.id, Array.from({ length: runs[h.id] }, () => 1 + Math.floor(rand() * 8)).join("-") || "first run"]))
+    return {
+      conditions: { going: GOINGS[c.going], distance: DISTANCES[c.distance] },
+      runners: field.map((h, i) => ({
+        id: h.id, name: h.name,
+        style: STYLES[h.style], stamina: STAMINA[h.stamina], likes: GOINGS[h.likesGoing],
+        odds: odds[i].label, form: form[h.id],
+        position: order.indexOf(h.id) + 1,
+        goingFit: goingFit(h, c), distanceFit: distanceFit(h, c),
+        ability: h.ability, trueChance: trueP[i], bookieChance: 1 / (odds[i].decimal * k.overround),
+      })).sort((a, b) => a.position - b.position),
+      picks,
+    }
+  }
+
+  return { simulateNights, explainRace, STRATEGIES, GOINGS, DISTANCES }
+})()
+
+/* =====================================================================
+   PAGE SHELL. Throwaway.
+   ===================================================================== */
+const SLIDERS = [
+  { key: "luck", label: "Luck", help: "How much randomness decides a race", min: 0.4, max: 1.6, step: 0.05 },
+  { key: "abilitySpread", label: "Ability gap", help: "How much better the best horses are (hidden)", min: 0.5, max: 3, step: 0.1 },
+  { key: "going", label: "Going matters", help: "Effect of liking today's ground", min: 0, max: 1.2, step: 0.05 },
+  { key: "distance", label: "Distance matters", help: "Effect of stamina vs today's distance", min: 0, max: 1.2, step: 0.05 },
+  { key: "blindGoing", label: "Bookie misses going", help: "Share of the going effect the bookie ignores", min: 0, max: 1, step: 0.05 },
+  { key: "blindDistance", label: "Bookie misses distance", help: "Share of the distance effect the bookie ignores", min: 0, max: 1, step: 0.05 },
+  { key: "bookieNoise", label: "Bookie mistakes", help: "Random error in the bookie's view of ability", min: 0, max: 0.4, step: 0.02 },
+  { key: "overround", label: "Bookie margin", help: "1.15 = odds about 15% too short", min: 1, max: 1.4, step: 0.01 },
+  { key: "stableSize", label: "Stable size", help: "Horses tonight (each runs about 48 / size times)", min: 8, max: 20, step: 1 },
+]
+
+const PRESETS = [
+  {
+    key: "luck", name: "A: Mostly luck",
+    k: { luck: 0.85, abilitySpread: 2.4, going: 0.15, distance: 0.1, blindGoing: 0.5, blindDistance: 0.5, bookieNoise: 0.06, overround: 1.15, stableSize: 16 },
+    story: "Stats are flavour. The card barely changes who wins, so reading it gains almost nothing over picking a name. Easy, but the card feels like decoration.",
+  },
+  {
+    key: "small", name: "B: Small edge (recommended)",
+    k: { luck: 0.85, abilitySpread: 2.4, going: 0.5, distance: 0.35, blindGoing: 0.6, blindDistance: 0.6, bookieNoise: 0.06, overround: 1.15, stableSize: 16 },
+    story: "Reading the card wins a bit more often, and the going visibly matters, but favourites still lose most races and outsiders still win. The person who reads the card has an edge, not a lock.",
+  },
+  {
+    key: "big", name: "C: Big edge",
+    k: { luck: 0.85, abilitySpread: 2.4, going: 0.9, distance: 0.6, blindGoing: 0.75, blindDistance: 0.75, bookieNoise: 0.06, overround: 1.15, stableSize: 16 },
+    story: "The card decides a lot. Sharp readers win the night far more often than anyone else. Satisfying for whoever studies, frustrating for people who just want to cheer.",
+  },
+]
+
+let k = { ...PRESETS[1].k }
+let raceSeed = 7
+
+const pct = (x) => (x * 100).toFixed(0) + "%"
+const money = (x) => "£" + x.toFixed(0)
+
+function resultsTable(res, highlight) {
+  const base = res.strategies.find((s) => s.key === "random")
+  return `
+    <table>
+      <tr><th>Player type</th><th class="num">Back per £100 staked</th><th class="num">Wins the night</th></tr>
+      ${res.strategies.map((s) => `
+        <tr class="${highlight === s.key ? "changed" : ""}">
+          <td><b>${s.label}</b><br><span class="note">${s.blurb}</span></td>
+          <td class="num">${money(s.returnPer100)} <span class="${s.returnPer100 >= base.returnPer100 ? "pos" : "neg"}">${s.key === "random" ? "" : (s.returnPer100 >= base.returnPer100 ? "+" : "") + (s.returnPer100 - base.returnPer100).toFixed(0)}</span></td>
+          <td class="num">${pct(s.nightWinShare)}</td>
+        </tr>`).join("")}
+    </table>
+    <table style="margin-top:10px">
+      <tr><th>How races go</th><th class="num"></th></tr>
+      <tr><td>Favourite wins</td><td class="num">${pct(res.favouriteWinRate)}</td></tr>
+      <tr><td>Winner at 10/1 or longer</td><td class="num">${pct(res.longshotWinRate)}</td></tr>
+      <tr><td>Winner likes today's going</td><td class="num">${pct(res.goingLoverWinRate)} <span class="note">(25% if going didn't matter)</span></td></tr>
+      <tr><td>Earlier winner places again tonight</td><td class="num">${pct(res.formHoldRate)} <span class="note">(about 37% if form meant nothing)</span></td></tr>
+    </table>
+    <p class="note">4 Players per night, so 25% each is what pure luck would give. Real racing: favourites win about a third of races.</p>`
+}
+
+function renderPresets(active) {
+  document.getElementById("presetTabs").innerHTML = PRESETS.map((p, i) =>
+    `<button class="${i === active ? "on" : ""}" onclick="renderPresets(${i})">${p.name}</button>`).join("") +
+    `<button class="${active === "compare" ? "on" : ""}" onclick="renderCompare()">Compare all three</button>`
+  if (active === "compare") return
+  const p = PRESETS[active]
+  const panel = document.getElementById("presetPanel")
+  panel.innerHTML = `
+    <p style="margin-top:0">${p.story}</p>
+    <div class="steps">
+      <button class="act" id="pStep1">Step 1: Simulate 2,000 nights</button>
+      <button class="act secondary" id="pStep2" disabled>Step 2: Watch one race</button>
+      <button class="act secondary" id="pStep3" disabled>Step 3: Load into free play</button>
+    </div>
+    <div id="pOut" style="margin-top:12px"></div>`
+  document.getElementById("pStep1").onclick = () => {
+    document.getElementById("pOut").innerHTML = resultsTable(StableModel.simulateNights(p.k, 2000, 1), "sharp")
+    document.getElementById("pStep2").disabled = false
+  }
+  document.getElementById("pStep2").onclick = () => {
+    renderRace(StableModel.explainRace(p.k, raceSeed++), p.name)
+    document.getElementById("raceTitle").scrollIntoView({ behavior: "smooth" })
+    document.getElementById("pStep3").disabled = false
+  }
+  document.getElementById("pStep3").onclick = () => { k = { ...p.k }; renderSliders(); document.getElementById("sliders").scrollIntoView({ behavior: "smooth" }) }
+}
+
+function renderCompare() {
+  renderPresets("compare")
+  const runs = PRESETS.map((p) => ({ p, res: StableModel.simulateNights(p.k, 2000, 1) }))
+  const row = (label, f) => `<tr><td>${label}</td>${runs.map(({ res }) => `<td class="num">${f(res)}</td>`).join("")}</tr>`
+  const strat = (key, f) => (res) => f(res.strategies.find((s) => s.key === key))
+  document.getElementById("presetPanel").innerHTML = `
+    <table>
+      <tr><th></th>${runs.map(({ p }) => `<th class="num">${p.name}</th>`).join("")}</tr>
+      ${row("Sharp reader wins the night", strat("sharp", (s) => pct(s.nightWinShare)))}
+      ${row("Casual reader wins the night", strat("casual", (s) => pct(s.nightWinShare)))}
+      ${row("Random picker wins the night", strat("random", (s) => pct(s.nightWinShare)))}
+      ${row("Favourite backer wins the night", strat("favourite", (s) => pct(s.nightWinShare)))}
+      ${row("Sharp reader: back per £100", strat("sharp", (s) => money(s.returnPer100)))}
+      ${row("Random picker: back per £100", strat("random", (s) => money(s.returnPer100)))}
+      ${row("Favourite wins the race", (r) => pct(r.favouriteWinRate))}
+      ${row("Winner at 10/1 or longer", (r) => pct(r.longshotWinRate))}
+      ${row("Winner likes today's going", (r) => pct(r.goingLoverWinRate))}
+    </table>
+    <div class="verdict"><b>What to look for:</b> the sharp reader should win the night noticeably more than 25%, but random pickers should still win a fair share, and outsiders should still win races.</div>`
+}
+
+function renderSliders() {
+  const el = document.getElementById("sliders")
+  el.innerHTML = `<p style="margin-top:0"><b>Settings</b> <span class="note">(drag, then simulate)</span></p>` + SLIDERS.map((s) => `
+    <label class="slider"><span>${s.label}<small>${s.help}</small></span>
+      <input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${k[s.key]}" data-key="${s.key}">
+      <output>${k[s.key]}</output></label>`).join("")
+  el.querySelectorAll("input").forEach((inp) => inp.oninput = () => {
+    k[inp.dataset.key] = Number(inp.value)
+    inp.nextElementSibling.textContent = inp.value
+  })
+}
+
+function renderRace(r, label) {
+  const pickNames = Object.entries(r.picks).map(([s, id]) =>
+    `${StableModel.STRATEGIES[s].label}: <b>${r.runners.find((x) => x.id === id).name}</b>`).join(" · ")
+  const fitWord = (v) => v > 0 ? `<span class="pos">suits</span>` : v < 0 ? `<span class="neg">doesn't suit</span>` : "neutral"
+  document.getElementById("raceOut").innerHTML = `
+    <p style="margin-top:0"><b>${label || "Free play"}</b>. Today: <b>${r.conditions.going}</b> going, <b>${r.conditions.distance}</b>.</p>
+    <p class="note">Who backed what: ${pickNames}</p>
+    <div class="cards">${r.runners.map((h) => `
+      <div class="card ${h.position === 1 ? "win" : ""}">
+        <h4><span>${h.position}. ${h.name}</span><span class="odds">${h.odds}</span></h4>
+        <ul>
+          <li>${h.style}, ${h.stamina}</li>
+          <li>Likes ${h.likes} going</li>
+          <li>Form tonight: ${h.form}</li>
+        </ul>
+        <div class="why">
+          Going ${fitWord(h.goingFit)}, distance ${fitWord(h.distanceFit)} · hidden ability ${(h.ability * 10).toFixed(1)}/10<br>
+          Real chance ${pct(h.trueChance)} vs bookie's ${pct(h.bookieChance)}
+          ${h.trueChance > h.bookieChance * 1.25 ? ` · <b class="pos">value</b>` : ""}
+        </div>
+      </div>`).join("")}
+    </div>
+    <p class="note">Cards are sorted by finishing position. The grey line under each card is what the Players can't see; it's revealed here so you can judge whether the result "made sense".</p>`
+}
+
+document.getElementById("simBtn").onclick = () => { document.getElementById("simOut").innerHTML = resultsTable(StableModel.simulateNights(k, 2000, 1)) }
+document.getElementById("raceBtn").onclick = () => renderRace(StableModel.explainRace(k, raceSeed++))
+
+renderPresets(1)
+renderSliders()
+</script>
+</body>
+</html>
