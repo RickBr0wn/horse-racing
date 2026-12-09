@@ -15,7 +15,19 @@ test("the TV follows a Race: lobby with QR, parade ring, bets, race, results", a
 
   // A separate, signed-out browser: the TV in the corner of the room
   const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
+  // Listen in on the commentator, and catch anything sound breaks
+  await tv.addInitScript(() => {
+    const said: string[] = []
+    ;(window as unknown as { said: string[] }).said = said
+    const speak = window.speechSynthesis.speak.bind(window.speechSynthesis)
+    window.speechSynthesis.speak = (u: SpeechSynthesisUtterance) => { said.push(u.text); speak(u) }
+  })
+  const errors: string[] = []
+  tv.on("pageerror", (e) => errors.push(e.message))
   await tv.goto(`/game/${code}/tv`)
+  // Sound is on by default on the TV, but the browser needs one tap
+  await tv.getByRole("button", { name: "Tap for sound" }).click()
+  await expect(tv.getByRole("button", { name: "Sound on" })).toBeVisible()
   await expect(tv.getByText(code, { exact: true })).toBeVisible()
   await expect(tv.locator("svg").first()).toBeVisible()
   await expect(tv.getByText(/No real money, ever/)).toBeVisible()
@@ -56,6 +68,11 @@ test("the TV follows a Race: lobby with QR, parade ring, bets, race, results", a
   await tv.screenshot({ path: "test-results/tv-race.png" })
 
   await expect(tv.getByText("Who won what")).toBeVisible({ timeout: 60_000 })
+  // The commentator called the Race, starting with the off
+  const said = await tv.evaluate(() => (window as unknown as { said: string[] }).said)
+  expect(said.length).toBeGreaterThan(3)
+  expect(said[0]).toMatch(/off|away|fly open/)
+  expect(errors).toEqual([])
   await expect(tv.getByText("🏆 Leaderboard")).toBeVisible()
   await tv.screenshot({ path: "test-results/tv-results.png" })
 })

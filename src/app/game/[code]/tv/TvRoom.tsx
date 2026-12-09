@@ -19,6 +19,9 @@ import { WinnerScreen, FinalStandings } from "../race/components/GameEnd"
 import type { ResultData } from "../race/components/RaceRoom"
 import type { BetSummary, RoomState } from "../race/load"
 import ParadeRing from "./ParadeRing"
+import SoundToggle from "@/app/components/SoundToggle"
+import { usePhaseSounds } from "@/lib/sound/usePhaseSounds"
+import { sound } from "@/lib/sound/engine"
 
 type Player = { id: string; name: string; balance: number }
 type Phase = "lobby" | "waiting" | "betting-open" | "betting-closed" | "racing" | "results" | "winner" | "standings"
@@ -60,6 +63,7 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
   const [lastChange, setLastChange] = useState<Record<string, number>>({})
 
   usePreloadImages(artUrls(race?.horses.map((h) => h.name) ?? []))
+  usePhaseSounds(phase)
 
   useEffect(() => {
     const pusher = getPusherClient()
@@ -75,7 +79,10 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
       setResult(null)
       setPhase("betting-open")
     })
-    channel.bind("bet-placed", (d: { gamePlayerId: string }) => setBettedIds((prev) => new Set([...prev, d.gamePlayerId])))
+    channel.bind("bet-placed", (d: { gamePlayerId: string }) => {
+      setBettedIds((prev) => new Set([...prev, d.gamePlayerId]))
+      sound.play("ching")
+    })
     channel.bind("bet-cancelled", (d: { gamePlayerId: string }) =>
       setBettedIds((prev) => { const next = new Set(prev); next.delete(d.gamePlayerId); return next }))
     channel.bind("betting-closed", (d: { betSummaries: BetSummary[] }) => {
@@ -135,10 +142,13 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
     <main className="min-h-screen bg-emerald-950 text-white px-[3vw] py-[3vh] flex flex-col gap-[2vh]">
       <header className="flex items-baseline justify-between">
         <h1 className="font-black tracking-tight text-[clamp(1.5rem,3vw,3.5rem)]">🏇 Race Night</h1>
-        <p className="text-emerald-300 text-[clamp(1rem,1.6vw,2rem)]">
-          {raceLabel}
-          {phase !== "lobby" && <> · join with code <span className="font-mono font-black text-amber-300 tracking-widest">{game.code}</span></>}
-        </p>
+        <div className="flex items-baseline gap-[1.5vw]">
+          <p className="text-emerald-300 text-[clamp(1rem,1.6vw,2rem)]">
+            {raceLabel}
+            {phase !== "lobby" && <> · join with code <span className="font-mono font-black text-amber-300 tracking-widest">{game.code}</span></>}
+          </p>
+          <SoundToggle defaultOn big />
+        </div>
       </header>
 
       {phase === "lobby" && <Lobby code={game.code} joinUrl={joinUrl} qrSvg={qrSvg} players={players} />}
