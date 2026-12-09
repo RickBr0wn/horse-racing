@@ -41,6 +41,35 @@ export async function joinGame(player: Page, code: string) {
 }
 
 export async function startGame(host: Page, code: string) {
-  await host.getByRole("button", { name: /start race night/i }).click()
-  await expect(host).toHaveURL(new RegExp(`/game/${code}/race`))
+  await expect(async () => {
+    await host.getByRole("button", { name: /start race night/i }).click({ timeout: 3000 })
+    await expect(host).toHaveURL(new RegExp(`/game/${code}/race`), { timeout: 3000 })
+  }).toPass({ timeout: 20_000 })
+  await host.waitForLoadState("networkidle")
+}
+
+export async function openBetting(host: Page, ...players: Page[]) {
+  // A click before the page hydrates does nothing, so retry until it takes
+  await expect(async () => {
+    const button = host.getByRole("button", { name: /^Open Betting/ })
+    if (await button.isVisible()) await button.click()
+    await expect(host.getByRole("button", { name: "Pass" })).toBeVisible({ timeout: 3000 })
+  }).toPass({ timeout: 20_000 })
+  for (const p of [host, ...players]) await expect(p.getByRole("button", { name: "Pass" })).toBeVisible({ timeout: 15_000 })
+}
+
+// Back a horse by its position in the list (0 = first), each-way
+export async function placeBet(player: Page, index: number, pounds: number) {
+  await player.getByRole("button", { name: / \d+\/\d+$/ }).nth(index).click()
+  await player.getByRole("spinbutton").fill(String(pounds))
+  await player.getByRole("button", { name: "Place Bet" }).click()
+}
+
+export async function pass(player: Page) {
+  await player.getByRole("button", { name: "Pass" }).click()
+}
+
+// Once everyone has acted, betting closes by itself; the Host starts the Race
+export async function startRace(host: Page) {
+  await host.getByRole("button", { name: /Start Race/ }).click({ timeout: 15_000 })
 }

@@ -44,4 +44,10 @@ body {
     from { transform: translateY(0) rotate(0deg); }
     to { transform: translateY(110vh) rotate(720deg); }
   }
+  /* expression marks (sweat, sparkles, speed lines) on a running horse */
+  --animate-expression-pulse: expression-pulse 0.6s ease-in-out infinite alternate;
+  @keyframes expression-pulse {
+    from { transform: scale(0.94); opacity: 0.8; }
+    to { transform: scale(1.04); opacity: 1; }
+  }
 }

@@ -5,6 +5,9 @@
 // a mini-map, and slow motion at the finish.
 import { useEffect, useMemo, useRef, useState } from "react"
 import CartoonHorse from "./CartoonHorse"
+import ArtHorse, { ART_ASPECT, ART_NOSE } from "./ArtHorse"
+import { artFor, type HorseArt } from "@/lib/race/cast"
+import { useReducedMotion } from "@/lib/hooks/useReducedMotion"
 import {
   buildRacePlan, advance, raceTimeAfter, stateAt, distanceAt, expressionFor, playbackRate,
   COUNTDOWN_MS, type RacePlanInput,
@@ -31,6 +34,8 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
 
   const names = useMemo(() => Object.fromEntries(horses.map((h) => [h.id, h.name])), [horses])
   const looks = useMemo(() => Object.fromEntries(horses.map((h, i) => [h.id, lookFor(h, i + 1)])), [horses])
+  const arts = useMemo(() => Object.fromEntries(horses.map((h) => [h.id, artFor(h.name)])), [horses])
+  const reducedMotion = useReducedMotion()
   const commentary = useMemo(() => {
     const yours = yourHorseId ? yourHorseCommentary(plan, yourHorseId, names[yourHorseId] ?? "") : []
     return [...buildCommentary(plan, names), ...yours].sort((a, b) => a.time - b.time)
@@ -64,7 +69,7 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
       setSnap({
         t,
         strides: { ...strides },
-        countdown: elapsed < COUNTDOWN_MS ? Math.ceil((COUNTDOWN_MS - elapsed) / 1000) : null,
+        countdown: elapsed < COUNTDOWN_MS ? Math.min(3, Math.ceil((COUNTDOWN_MS - elapsed) / 1000)) : null, // 3, 2, 1 (the extra 0.2s holds the 3)
       })
       if (t >= plan.tEnd && !completed) {
         completed = true
@@ -90,6 +95,8 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
           t={t}
           strides={strides}
           looks={looks}
+          arts={arts}
+          still={reducedMotion}
           names={names}
           yourHorseId={yourHorseId}
           slowMo={slowMo}
@@ -104,7 +111,7 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
             </span>
           </div>
         )}
-        {t >= 1 && t < 1.02 && (
+        {t >= 1 && t < 1.02 && !reducedMotion && (
           <div className="absolute inset-0 bg-white pointer-events-none" style={{ opacity: 0.7 * (1 - (t - 1) / 0.02) }} />
         )}
       </div>
@@ -150,16 +157,20 @@ type ChaseCamProps = {
   t: number
   strides: Record<string, number>
   looks: Record<string, ReturnType<typeof lookFor>>
+  arts: Record<string, HorseArt | null>
+  still: boolean
   names: Record<string, string>
   yourHorseId: string | null
   slowMo: boolean
 }
 
-function ChaseCam({ order, states, t, strides, looks, names, yourHorseId, slowMo }: ChaseCamProps) {
+function ChaseCam({ order, states, t, strides, looks, arts, still, names, yourHorseId, slowMo }: ChaseCamProps) {
   const [ref, vw] = useWidth()
   const compact = vw < 640
   const laneH = compact ? 40 : 62
   const horseSize = Math.round(laneH * 1.68)
+  // The art is wider than the placeholder; same height on the track
+  const artWidth = Math.round((horseSize * 0.85) / ART_ASPECT)
   const TOP = compact ? 60 : 90 // sky, crowd and rail
   const GATE = compact ? 60 : 120
   const WORLD = Math.max(compact ? 2400 : 4200, vw * 4.5) // px from the stalls to the finish line
@@ -243,16 +254,28 @@ function ChaseCam({ order, states, t, strides, looks, names, yourHorseId, slowMo
             </div>
           )
         }
+        const art = arts[id]
+        const boxLeft = x - (art ? artWidth * ART_NOSE : horseSize * 0.88)
+        // The YOU badge goes behind the tail, unless that's off the left edge (in the stalls)
+        const badgeBehind = boxLeft > 40
         return (
-          <div key={id} className="absolute" style={{ left: x - horseSize * 0.88, top: y, zIndex: lane }}>
+          <div key={id} className="absolute" style={{ left: boxLeft, top: y, zIndex: isYours ? 30 : lane }}>
             <div className="relative">
               {isYours && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-black text-[10px] font-black px-1.5 rounded-full shadow z-10">
+                // behind the tail, in its own lane: above the head it overlaps the lane above
+                <span className={`absolute top-1/2 -translate-y-1/2 ${badgeBehind ? "right-full mr-0.5" : "left-full ml-0.5"} bg-amber-400 text-black text-[10px] font-black px-1.5 rounded-full shadow z-10`}>
                   YOU
                 </span>
               )}
               <div className="absolute left-[22%] bottom-[2px] w-[60%] h-[10%] rounded-full bg-black/25 blur-[2px]" />
-              <CartoonHorse c={looks[id]} stride={strides[id] ?? 0} expression={expressionFor(h, t)} size={horseSize} />
+              {art ? (
+                <ArtHorse
+                  art={art} colour={looks[id].vest} number={looks[id].number}
+                  stride={strides[id] ?? 0} expression={expressionFor(h, t)} width={artWidth} still={still}
+                />
+              ) : (
+                <CartoonHorse c={looks[id]} stride={still ? 0 : strides[id] ?? 0} expression={expressionFor(h, t)} size={horseSize} />
+              )}
               {isYours && (
                 <div className="absolute -inset-1 rounded-full pointer-events-none" style={{ boxShadow: "0 0 30px 6px rgba(251,191,36,0.55)" }} />
               )}

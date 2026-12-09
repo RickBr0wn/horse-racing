@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/format"
+import HorsePortrait from "./HorsePortrait"
 
 export type BetHistoryEntry = {
   raceNumber: number
@@ -29,10 +30,7 @@ export default function BettingHistory({ history }: Props) {
                 <span className="text-white/40 text-sm flex-1">Passed</span>
               ) : (
                 <>
-                  <span
-                    className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: entry.horseColour }}
-                  />
+                  <HorsePortrait name={entry.horseName} colour={entry.horseColour} size={28} />
                   <span className="text-white text-sm flex-1">{entry.horseName}</span>
                   <span className="text-white/40 text-xs">{entry.odds}</span>
                 </>

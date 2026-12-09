@@ -14,73 +14,121 @@
       "slug": "christmas-cracker",
       "run": "/art/stable/christmas-cracker-run.webp",
       "portrait": "/art/stable/christmas-cracker-portrait.webp",
-      "cloth": "/art/stable/christmas-cracker-cloth.webp"
+      "cloth": "/art/stable/christmas-cracker-cloth.webp",
+      "clothCentre": {
+        "x": 0.462,
+        "y": 0.631
+      }
     },
     {
       "slug": "copper-kettle",
       "run": "/art/stable/copper-kettle-run.webp",
       "portrait": "/art/stable/copper-kettle-portrait.webp",
-      "cloth": "/art/stable/copper-kettle-cloth.webp"
+      "cloth": "/art/stable/copper-kettle-cloth.webp",
+      "clothCentre": {
+        "x": 0.465,
+        "y": 0.574
+      }
     },
     {
       "slug": "gallop-poll",
       "run": "/art/stable/gallop-poll-run.webp",
       "portrait": "/art/stable/gallop-poll-portrait.webp",
-      "cloth": "/art/stable/gallop-poll-cloth.webp"
+      "cloth": "/art/stable/gallop-poll-cloth.webp",
+      "clothCentre": {
+        "x": 0.465,
+        "y": 0.635
+      }
     },
     {
       "slug": "hay-there",
       "run": "/art/stable/hay-there-run.webp",
       "portrait": "/art/stable/hay-there-portrait.webp",
-      "cloth": "/art/stable/hay-there-cloth.webp"
+      "cloth": "/art/stable/hay-there-cloth.webp",
+      "clothCentre": {
+        "x": 0.446,
+        "y": 0.624
+      }
     },
     {
       "slug": "iron-duke",
       "run": "/art/stable/iron-duke-run.webp",
       "portrait": "/art/stable/iron-duke-portrait.webp",
-      "cloth": "/art/stable/iron-duke-cloth.webp"
+      "cloth": "/art/stable/iron-duke-cloth.webp",
+      "clothCentre": {
+        "x": 0.463,
+        "y": 0.627
+      }
     },
     {
       "slug": "lady-fortune",
       "run": "/art/stable/lady-fortune-run.webp",
       "portrait": "/art/stable/lady-fortune-portrait.webp",
-      "cloth": "/art/stable/lady-fortune-cloth.webp"
+      "cloth": "/art/stable/lady-fortune-cloth.webp",
+      "clothCentre": {
+        "x": 0.458,
+        "y": 0.582
+      }
     },
     {
       "slug": "mane-attraction",
       "run": "/art/stable/mane-attraction-run.webp",
       "portrait": "/art/stable/mane-attraction-portrait.webp",
-      "cloth": "/art/stable/mane-attraction-cloth.webp"
+      "cloth": "/art/stable/mane-attraction-cloth.webp",
+      "clothCentre": {
+        "x": 0.449,
+        "y": 0.633
+      }
     },
     {
       "slug": "midnight-thunder",
       "run": "/art/stable/midnight-thunder-run.webp",
       "portrait": "/art/stable/midnight-thunder-portrait.webp",
-      "cloth": "/art/stable/midnight-thunder-cloth.webp"
+      "cloth": "/art/stable/midnight-thunder-cloth.webp",
+      "clothCentre": {
+        "x": 0.463,
+        "y": 0.626
+      }
     },
     {
       "slug": "mince-pie-runner",
       "run": "/art/stable/mince-pie-runner-run.webp",
       "portrait": "/art/stable/mince-pie-runner-portrait.webp",
-      "cloth": "/art/stable/mince-pie-runner-cloth.webp"
+      "cloth": "/art/stable/mince-pie-runner-cloth.webp",
+      "clothCentre": {
+        "x": 0.466,
+        "y": 0.639
+      }
     },
     {
       "slug": "mulled-wine",
       "run": "/art/stable/mulled-wine-run.webp",
       "portrait": "/art/stable/mulled-wine-portrait.webp",
-      "cloth": "/art/stable/mulled-wine-cloth.webp"
+      "cloth": "/art/stable/mulled-wine-cloth.webp",
+      "clothCentre": {
+        "x": 0.466,
+        "y": 0.614
+      }
     },
     {
       "slug": "neigh-sayer",
       "run": "/art/stable/neigh-sayer-run.webp",
       "portrait": "/art/stable/neigh-sayer-portrait.webp",
-      "cloth": "/art/stable/neigh-sayer-cloth.webp"
+      "cloth": "/art/stable/neigh-sayer-cloth.webp",
+      "clothCentre": {
+        "x": 0.453,
+        "y": 0.586
+      }
     },
     {
       "slug": "silver-arrow",
       "run": "/art/stable/silver-arrow-run.webp",
       "portrait": "/art/stable/silver-arrow-portrait.webp",
-      "cloth": "/art/stable/silver-arrow-cloth.webp"
+      "cloth": "/art/stable/silver-arrow-cloth.webp",
+      "clothCentre": {
+        "x": 0.467,
+        "y": 0.572
+      }
     }
   ]
 }
