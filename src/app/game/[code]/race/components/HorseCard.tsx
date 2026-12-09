@@ -1,0 +1,142 @@
+// A horse's card, opened from the betting list (milestone 6, variant B of the
+// card deck prototype in #11). Tap the card to flip it: the front is who the
+// horse is, the back is how today suits them. Rendered inside BettingPanel,
+// a client component, so it runs on the client without its own directive.
+/* eslint-disable @next/next/no-img-element -- pre-sized WebP from `pnpm art` */
+import { useEffect, useId, useRef, useState } from "react"
+import { artFor, castMember } from "@/lib/race/cast"
+import { STYLE_ICON, conditionsLine, describeHorse, tipFor, type Fit } from "@/lib/race/card"
+import type { PublicHorse } from "@/lib/race/settlement"
+import type { Conditions } from "@/lib/race/stable"
+import { useReducedMotion } from "@/lib/hooks/useReducedMotion"
+
+const FIT_TEXT: Record<Fit, string> = { suits: "text-emerald-700", neutral: "text-stone-600", against: "text-rose-700" }
+const FIT_WORD: Record<Fit, string> = { suits: "suits today", neutral: "", against: "not today" }
+
+type Props = {
+  horse: PublicHorse
+  number: number
+  conditions: Conditions | null | undefined
+  onBack: () => void
+  onClose: () => void
+}
+
+export default function HorseCardSheet({ horse, number, conditions, onBack, onClose }: Props) {
+  const [flipped, setFlipped] = useState(false)
+  const still = useReducedMotion()
+  const titleId = useId()
+  const closeRef = useRef<HTMLButtonElement>(null)
+
+  // A dialog: focus starts inside it and Escape closes it
+  useEffect(() => {
+    closeRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose()
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onClose])
+
+  const card = describeHorse(horse, conditions)
+  const art = artFor(horse.name)
+  const joke = castMember(horse.name)?.joke
+  const face = "absolute inset-0 rounded-3xl bg-stone-50 text-stone-900 shadow-2xl p-5 flex flex-col"
+  const hidden = { backfaceVisibility: "hidden" as const, WebkitBackfaceVisibility: "hidden" as const }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end sm:items-center bg-black/60" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="w-full max-w-md mx-auto p-4 pb-6 space-y-3"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="relative block w-full h-[440px] text-left"
+          style={{ perspective: 1200 }}
+          onClick={() => setFlipped((f) => !f)}
+          aria-label={flipped ? `Show ${horse.name}'s card front` : `Show ${horse.name}'s stats`}
+        >
+          <span
+            className={`relative block w-full h-full ${still ? "" : "transition-transform duration-500"}`}
+            style={{ transformStyle: "preserve-3d", transform: flipped ? "rotateY(180deg)" : "none" }}
+          >
+            {/* Front: who the horse is */}
+            <span className={face} style={hidden} aria-hidden={flipped}>
+              <span className="flex items-start justify-between">
+                <span className="text-xs font-bold tracking-widest text-stone-500">No. {number}</span>
+                <span className="rounded-full bg-amber-400 px-3 py-1 text-lg font-black tabular-nums" aria-label={`Odds ${horse.odds}`}>
+                  {horse.odds}
+                </span>
+              </span>
+              <span className="flex-1 min-h-0 flex items-center justify-center my-2">
+                <span className="rounded-full p-1.5" style={{ background: horse.colour }}>
+                  {art ? (
+                    <img src={art.portrait} alt="" width={168} height={168} className="block w-[168px] h-[168px] rounded-full bg-emerald-900 object-cover" />
+                  ) : (
+                    <span className="grid place-items-center w-[168px] h-[168px] rounded-full bg-emerald-900 text-white text-6xl font-black">
+                      {horse.name.charAt(0)}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <span id={titleId} className="block text-2xl font-black leading-tight">{horse.name}</span>
+              {card && (
+                <span className="block mt-1 text-sm font-semibold">
+                  <span aria-hidden>{STYLE_ICON[horse.runningStyle!]}</span> {card.style} ·{" "}
+                  {card.form === "First run" ? "First run" : <>Form <span className="tabular-nums">{card.form}</span></>}
+                </span>
+              )}
+              {joke && <span className="block mt-2 text-sm italic text-stone-600">&ldquo;{joke}&rdquo;</span>}
+              <span className="block mt-auto pt-3 text-center text-xs text-stone-500">Tap the card to see the stats</span>
+            </span>
+
+            {/* Back: the stats against today */}
+            <span className={face} style={{ ...hidden, transform: "rotateY(180deg)" }} aria-hidden={!flipped}>
+              <span className="block text-xl font-black">{horse.name}</span>
+              {conditions && <span className="block text-xs text-stone-500">Today: {conditionsLine(conditions)}</span>}
+              {card ? (
+                <>
+                  <span className="mt-4 grid gap-3 text-sm">
+                    <Stat label="Running style" value={<><span aria-hidden>{STYLE_ICON[horse.runningStyle!]}</span> {card.style}</>} />
+                    <Stat label="Stamina" value={card.stamina} fit={card.distanceFit} />
+                    <Stat label="Ground" value={card.likes} fit={card.goingFit} />
+                    <Stat label="Form tonight" value={<span className="tabular-nums">{card.form}</span>} />
+                  </span>
+                  <span className="block mt-auto rounded-2xl bg-amber-100 p-3 text-sm">
+                    <span className="font-bold">Tipster says: </span>
+                    {tipFor(card.goingFit, card.distanceFit)}
+                  </span>
+                </>
+              ) : (
+                <span className="block mt-4 text-sm text-stone-600">No stats for this one.</span>
+              )}
+              <span className="block mt-3 text-center text-xs text-stone-500">Tap to flip back</span>
+            </span>
+          </span>
+        </button>
+
+        <div className="flex gap-2">
+          <button ref={closeRef} type="button" onClick={onClose} className="rounded-xl bg-white/15 px-4 py-3 min-h-11 text-white">
+            Close
+          </button>
+          <button type="button" onClick={onBack} className="flex-1 rounded-xl bg-amber-400 py-3 min-h-11 font-bold text-stone-900">
+            Back {horse.name} at {horse.odds}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value, fit }: { label: string; value: React.ReactNode; fit?: Fit }) {
+  return (
+    <span className="block">
+      <span className="block text-stone-500 text-xs uppercase tracking-wide">{label}</span>
+      <span className={`block font-semibold ${fit ? FIT_TEXT[fit] : ""}`}>
+        {value}
+        {fit && FIT_WORD[fit] && <span className="ml-1 text-xs font-normal">({FIT_WORD[fit]})</span>}
+      </span>
+    </span>
+  )
+}

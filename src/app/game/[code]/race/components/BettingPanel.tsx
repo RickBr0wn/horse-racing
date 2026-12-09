@@ -4,9 +4,10 @@ import { useState } from "react"
 import { placeBetAction, passBetAction, changeBetAction, cancelBetAction } from "../../actions"
 import { formatMoney } from "@/lib/format"
 import { MIN_STAKE, type PublicHorse } from "@/lib/race/settlement"
-import { conditionsLine, describeHorse, type Fit } from "@/lib/race/card"
+import { STYLE_ICON, conditionsLine, describeHorse, type Fit } from "@/lib/race/card"
 import type { Conditions } from "@/lib/race/stable"
 import HorsePortrait from "./HorsePortrait"
+import HorseCardSheet from "./HorseCard"
 
 const FIT_CLASS: Record<Fit, string> = { suits: "text-emerald-300", neutral: "text-white/50", against: "text-rose-300/80" }
 
@@ -27,6 +28,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
   const [stakeInput, setStakeInput] = useState("10")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [cardIndex, setCardIndex] = useState<number | null>(null) // which horse's card is open
 
   async function run(action: () => Promise<string | null>, onSuccess: () => void) {
     setSubmitting(true)
@@ -108,18 +110,22 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
         </p>
       )}
       <div className="space-y-2">
-        {horses.map((horse) => {
+        {horses.map((horse, index) => {
           const card = describeHorse(horse, conditions)
           return (
-          <button
+          <div
             key={horse.id}
-            onClick={() => setSelectedId(horse.id)}
-            disabled={submitting}
-            className={`w-full flex items-center gap-3 p-3 rounded-xl border transition-all text-left ${
+            className={`flex items-stretch rounded-xl border transition-all ${
               selectedId === horse.id
                 ? "border-amber-400 bg-amber-400/10"
                 : "border-white/10 bg-white/5 hover:bg-white/10"
             }`}
+          >
+          <button
+            onClick={() => setSelectedId(horse.id)}
+            disabled={submitting}
+            aria-pressed={selectedId === horse.id}
+            className="flex-1 min-w-0 flex items-center gap-3 p-3 pr-2 text-left"
           >
             <HorsePortrait name={horse.name} colour={horse.colour} size={48} />
             <span className="flex-1 min-w-0">
@@ -127,7 +133,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
               {card && (
                 <>
                   <span className="block text-xs leading-snug mt-0.5 text-white/60">
-                    {card.style} · <span className={FIT_CLASS[card.distanceFit]}>{card.stamina}</span>
+                    <span aria-hidden>{STYLE_ICON[horse.runningStyle!]}</span> {card.style} · <span className={FIT_CLASS[card.distanceFit]}>{card.stamina}</span>
                   </span>
                   <span className="block text-xs leading-snug text-white/60">
                     <span className={FIT_CLASS[card.goingFit]}>{card.likes}</span> ·{" "}
@@ -138,9 +144,28 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
             </span>
             <span className="text-amber-400 font-bold text-sm tabular-nums">{horse.odds}</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setCardIndex(index)}
+            aria-label={`${horse.name}'s card`}
+            className="w-11 shrink-0 grid place-items-center text-white/50 hover:text-white border-l border-white/10 rounded-r-xl"
+          >
+            <span aria-hidden className="text-lg">🃏</span>
+          </button>
+          </div>
           )
         })}
       </div>
+      {cardIndex !== null && horses[cardIndex] && (
+        <HorseCardSheet
+          horse={horses[cardIndex]}
+          number={cardIndex + 1}
+          conditions={conditions}
+          onClose={() => setCardIndex(null)}
+          onBack={() => { setSelectedId(horses[cardIndex].id); setCardIndex(null) }}
+        />
+      )}
+      <p className="text-xs text-white/40 text-center">Tap 🃏 for a horse&apos;s card.</p>
       {conditions && (
         <p className="text-xs text-white/40 text-center">
           <span className="text-emerald-300">Green</span> suits today,{" "}<span className="text-rose-300/80">red</span>{" "}doesn&apos;t.

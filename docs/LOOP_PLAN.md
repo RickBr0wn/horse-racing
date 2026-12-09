@@ -65,9 +65,9 @@ _(newest last)_
 - [x] Close out milestone 7 in ROADMAP.md.
 
 ## D. Betting card deck (milestone 6)
-- [ ] **Default: variant B (list plus card)**, with C's idea of odds always visible in the list. Reason: fastest to scan for tired Players at a party, and the list is already the fast path. If Rich has given a verdict on #11 by now, build that instead.
-- [ ] Card front: portrait, name, odds, form, running-style icon, joke line. Back: stats in plain words, green or red against today's Going, one-line tip.
-- [ ] Wire into the real Bet flow (place, change, cancel), replacing the current betting list.
+- [x] **Default: variant B (list plus card)**, with C's idea of odds always visible in the list. Reason: fastest to scan for tired Players at a party, and the list is already the fast path. If Rich has given a verdict on #11 by now, build that instead.
+- [x] Card front: portrait, name, odds, form, running-style icon, joke line. Back: stats in plain words, green or red against today's Going, one-line tip.
+- [x] Wire into the real Bet flow (place, change, cancel), replacing the current betting list.
 - [ ] Leave a comment on #11 saying it's superseded; Rich closes it.
 
 ## E. Shared screen and onboarding (milestone 8, minus the playtest)
