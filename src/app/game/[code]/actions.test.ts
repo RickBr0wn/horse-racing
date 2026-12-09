@@ -1,0 +1,350 @@
+// Server action rules, with the database mocked at the Prisma boundary.
+// Each test sets up only the Prisma calls its action makes.
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import type { RaceSimulation } from "@/lib/race/types"
+import { BAILOUT_AMOUNT } from "@/lib/race/settlement"
+
+const db = vi.hoisted(() => {
+  const model = () => ({
+    findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), createMany: vi.fn(),
+    update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), deleteMany: vi.fn(),
+  })
+  return { user: model(), game: model(), gamePlayer: model(), race: model(), bet: model(), stableHorse: model() }
+})
+const trigger = vi.hoisted(() => vi.fn())
+const session = vi.hoisted(() => ({ current: { user: { email: "host@example.com" } } as unknown }))
+
+vi.mock("@/lib/prisma", () => ({ prisma: db }))
+vi.mock("@/lib/pusher", () => ({ pusher: { trigger } }))
+vi.mock("@/auth", () => ({ auth: async () => session.current }))
+
+const actions = await import("./actions")
+
+const HOST = { id: "u-host", email: "host@example.com" }
+const SAM = { id: "u-sam", email: "sam@example.com" }
+
+const simulation: RaceSimulation = {
+  horses: [
+    { id: "a", name: "Alpha", colour: "red", odds: "8/1", decimalOdds: 9, finishPosition: 1 },
+    { id: "b", name: "Bravo", colour: "blue", odds: "2/1", decimalOdds: 3, finishPosition: 2 },
+    { id: "c", name: "Charlie", colour: "green", odds: "5/1", decimalOdds: 6, finishPosition: 3 },
+    { id: "d", name: "Delta", colour: "gold", odds: "10/1", decimalOdds: 11, finishPosition: 4 },
+  ],
+  finishOrder: ["a", "b", "c", "d"],
+  script: "wire-to-wire",
+  seed: 1,
+}
+
+const game = (over: Record<string, unknown> = {}) => ({
+  id: "g1", code: "ABC123", hostId: HOST.id, status: "ACTIVE", raceCount: 6, bailoutEnabled: true, ...over,
+})
+const race = (over: Record<string, unknown> = {}) => ({
+  id: "r1", gameId: "g1", raceNumber: 1, status: "BETTING_OPEN", horses: simulation, game: game(), ...over,
+})
+
+function signInAs(user: { id: string; email: string }) {
+  session.current = { user: { email: user.email } }
+  db.user.findUnique.mockResolvedValue(user)
+}
+
+const events = () => trigger.mock.calls.map((c) => c[1])
+const payloadOf = (event: string) => trigger.mock.calls.find((c) => c[1] === event)?.[2]
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  for (const model of Object.values(db)) for (const fn of Object.values(model)) fn.mockReset()
+  signInAs(SAM)
+  db.gamePlayer.findUnique.mockResolvedValue({ id: "gp-sam", balance: 10000 })
+})
+
+describe("placing a Bet", () => {
+  beforeEach(() => {
+    db.race.findUnique.mockResolvedValue(race())
+    db.bet.create.mockResolvedValue({ id: "bet1" })
+    db.gamePlayer.count.mockResolvedValue(3)
+    db.bet.count.mockResolvedValue(1)
+  })
+
+  it("rejects a Stake under £10", async () => {
+    expect(await actions.placeBetAction("r1", "a", 999)).toBe("Minimum bet is £10.")
+    expect(db.bet.create).not.toHaveBeenCalled()
+  })
+
+  it("rejects fractional pence and a Stake above the Balance", async () => {
+    expect(await actions.placeBetAction("r1", "a", 1000.5)).toBe("Minimum bet is £10.")
+    expect(await actions.placeBetAction("r1", "a", 10001)).toBe("Insufficient balance.")
+  })
+
+  it("rejects a horse not in the Field", async () => {
+    expect(await actions.placeBetAction("r1", "zzz", 1000)).toBe("Invalid horse selection.")
+  })
+
+  it("rejects a Bet once the Betting Window has closed", async () => {
+    db.race.findUnique.mockResolvedValue(race({ status: "BETTING_CLOSED" }))
+    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("Betting is not open.")
+  })
+
+  it("records a Bet and tells the room, without revealing the horse", async () => {
+    db.race.findUnique.mockResolvedValueOnce(race()).mockResolvedValueOnce({ status: "BETTING_OPEN" })
+    expect(await actions.placeBetAction("r1", "a", 2000)).toBeNull()
+    expect(db.bet.create).toHaveBeenCalledWith({
+      data: { raceId: "r1", gamePlayerId: "gp-sam", horseId: "a", stake: 2000, passed: false },
+    })
+    expect(payloadOf("bet-placed")).toEqual({ gamePlayerId: "gp-sam" })
+    expect(events()).not.toContain("betting-closed")
+  })
+
+  it("a second Bet on the same Race is refused", async () => {
+    db.bet.create.mockRejectedValue({ code: "P2002" })
+    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("You have already placed a bet.")
+  })
+
+  it("undoes the Bet if betting closed between the check and the insert", async () => {
+    db.race.findUnique.mockResolvedValueOnce(race()).mockResolvedValueOnce({ status: "BETTING_CLOSED" })
+    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("Betting has closed.")
+    expect(db.bet.delete).toHaveBeenCalledWith({ where: { id: "bet1" } })
+    expect(events()).not.toContain("bet-placed")
+  })
+
+  it("the last Player to act closes betting automatically, still without finishing positions", async () => {
+    db.race.findUnique
+      .mockResolvedValueOnce(race())
+      .mockResolvedValueOnce({ status: "BETTING_OPEN" })
+      .mockResolvedValueOnce({ ...race(), bets: [] })
+    db.bet.count.mockResolvedValue(3)
+    db.race.updateMany.mockResolvedValue({ count: 1 })
+    expect(await actions.passBetAction("r1")).toBeNull()
+    expect(db.race.updateMany).toHaveBeenCalledWith({
+      where: { id: "r1", status: "BETTING_OPEN" }, data: { status: "BETTING_CLOSED" },
+    })
+    expect(events()).toEqual(["bet-placed", "betting-closed"])
+    expect(JSON.stringify(trigger.mock.calls)).not.toMatch(/finish/i)
+  })
+
+  it("a Pass skips the Stake checks", async () => {
+    db.race.findUnique.mockResolvedValueOnce(race()).mockResolvedValueOnce({ status: "BETTING_OPEN" })
+    db.gamePlayer.findUnique.mockResolvedValue({ id: "gp-sam", balance: 0 })
+    expect(await actions.passBetAction("r1")).toBeNull()
+    expect(db.bet.create.mock.calls[0][0].data).toMatchObject({ passed: true, stake: 0 })
+  })
+})
+
+describe("changing a Bet", () => {
+  beforeEach(() => db.race.findUnique.mockResolvedValue(race()))
+
+  it("applies the same Stake rules as placing one", async () => {
+    expect(await actions.changeBetAction("r1", "a", 500)).toBe("Minimum bet is £10.")
+    expect(await actions.changeBetAction("r1", "a", 20000)).toBe("Insufficient balance.")
+    expect(await actions.changeBetAction("r1", "nope", 1000)).toBe("Invalid horse selection.")
+    expect(db.bet.updateMany).not.toHaveBeenCalled()
+  })
+
+  it("only changes the Bet while the Betting Window is open, in one database operation", async () => {
+    db.bet.updateMany.mockResolvedValue({ count: 1 })
+    expect(await actions.changeBetAction("r1", "b", 3000)).toBeNull()
+    expect(db.bet.updateMany).toHaveBeenCalledWith({
+      where: { raceId: "r1", gamePlayerId: "gp-sam", race: { status: "BETTING_OPEN" } },
+      data: { horseId: "b", stake: 3000, passed: false },
+    })
+  })
+
+  it("reports that betting closed if the change lost the race", async () => {
+    db.bet.updateMany.mockResolvedValue({ count: 0 })
+    expect(await actions.changeBetAction("r1", "b", 3000)).toBe("Betting has closed.")
+  })
+
+  it("refuses someone who isn't in the Game", async () => {
+    db.gamePlayer.findUnique.mockResolvedValue(null)
+    expect(await actions.changeBetAction("r1", "b", 3000)).toBe("You are not in this game.")
+  })
+})
+
+describe("cancelling a Bet", () => {
+  beforeEach(() => db.race.findUnique.mockResolvedValue(race()))
+
+  it("removes the Bet and tells the room", async () => {
+    db.bet.deleteMany.mockResolvedValue({ count: 1 })
+    expect(await actions.cancelBetAction("r1")).toBeNull()
+    expect(db.bet.deleteMany).toHaveBeenCalledWith({
+      where: { raceId: "r1", gamePlayerId: "gp-sam", race: { status: "BETTING_OPEN" } },
+    })
+    expect(payloadOf("bet-cancelled")).toEqual({ gamePlayerId: "gp-sam" })
+  })
+
+  it("can't cancel after betting closes", async () => {
+    db.bet.deleteMany.mockResolvedValue({ count: 0 })
+    expect(await actions.cancelBetAction("r1")).toBe("Betting has closed.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+})
+
+describe("starting a Race", () => {
+  beforeEach(() => signInAs(HOST))
+
+  it("only the Host can start it", async () => {
+    signInAs(SAM)
+    db.race.findUnique.mockResolvedValue(race({ status: "BETTING_CLOSED" }))
+    expect(await actions.startRaceAction("r1")).toBe("Only the host can start the race.")
+  })
+
+  it("needs betting closed first", async () => {
+    db.race.findUnique.mockResolvedValue(race())
+    db.race.updateMany.mockResolvedValue({ count: 0 })
+    expect(await actions.startRaceAction("r1")).toBe("Betting must be closed first.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("sends the finish order for the first time at race-started", async () => {
+    db.race.findUnique.mockResolvedValue(race({ status: "BETTING_CLOSED" }))
+    db.race.updateMany.mockResolvedValue({ count: 1 })
+    expect(await actions.startRaceAction("r1")).toBeNull()
+    expect(payloadOf("race-started").plan.finishOrder).toEqual(["a", "b", "c", "d"])
+  })
+})
+
+describe("completing a Race", () => {
+  const players = [
+    { id: "gp-sam", balance: 10000 },
+    { id: "gp-ann", balance: 1000 },
+    { id: "gp-joe", balance: 500 },
+  ]
+  const bet = (over: Record<string, unknown>) => ({
+    id: "x", horseId: "", stake: 0, passed: false, player: { user: { name: "?" } }, ...over,
+  })
+  const settledRace = (over: Record<string, unknown> = {}, gameOver: Record<string, unknown> = {}) => ({
+    ...race({ status: "COMPLETE" }),
+    game: { ...game(gameOver), players },
+    bets: [
+      // £50 each-way on the 8/1 winner: win 225, place 75, Stake 50: +£250
+      bet({ id: "b1", gamePlayerId: "gp-sam", horseId: "a", stake: 5000, player: { user: { name: "Sam" } } }),
+      // £10 each-way on the 4th: loses the lot and drops below £10
+      bet({ id: "b2", gamePlayerId: "gp-ann", horseId: "d", stake: 1000, player: { user: { name: "Ann" } } }),
+      // Joe passed with £5 left
+      bet({ id: "b3", gamePlayerId: "gp-joe", passed: true, player: { user: { name: "Joe" } } }),
+    ],
+    ...over,
+  })
+
+  function setUp(over: Record<string, unknown> = {}, gameOver: Record<string, unknown> = {}) {
+    db.race.findUnique.mockResolvedValueOnce({ gameId: "g1" }).mockResolvedValueOnce(settledRace(over, gameOver))
+    db.race.updateMany.mockResolvedValue({ count: 1 })
+    db.game.updateMany.mockResolvedValue({ count: 1 })
+  }
+
+  it("settles each-way Bets and updates Balances", async () => {
+    setUp()
+    expect(await actions.completeRaceAction("r1")).toBeNull()
+    expect(db.bet.update).toHaveBeenCalledWith({ where: { id: "b1" }, data: { winPayout: 22500, placePayout: 7500, settled: true } })
+    expect(db.bet.update).toHaveBeenCalledWith({ where: { id: "b2" }, data: { winPayout: 0, placePayout: 0, settled: true } })
+    expect(payloadOf("race-completed").updatedBalances["gp-sam"]).toBe(10000 + 30000 - 5000)
+  })
+
+  it("bails out everyone below the minimum Stake, including a Player who passed", async () => {
+    setUp()
+    await actions.completeRaceAction("r1")
+    const payload = payloadOf("race-completed")
+    expect(payload.bailedOut.sort()).toEqual(["gp-ann", "gp-joe"])
+    expect(payload.updatedBalances["gp-ann"]).toBe(0 + BAILOUT_AMOUNT)
+    expect(payload.updatedBalances["gp-joe"]).toBe(500 + BAILOUT_AMOUNT)
+  })
+
+  it("no Bailout when the Host turned it off", async () => {
+    setUp({}, { bailoutEnabled: false })
+    await actions.completeRaceAction("r1")
+    const payload = payloadOf("race-completed")
+    expect(payload.bailedOut).toEqual([])
+    expect(payload.updatedBalances["gp-ann"]).toBe(0)
+  })
+
+  it("only the first screen to finish settles the Race", async () => {
+    db.race.findUnique.mockResolvedValueOnce({ gameId: "g1" })
+    db.race.updateMany.mockResolvedValue({ count: 0 })
+    expect(await actions.completeRaceAction("r1")).toBeNull()
+    expect(db.bet.update).not.toHaveBeenCalled()
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("someone outside the Game can't settle it", async () => {
+    db.race.findUnique.mockResolvedValueOnce({ gameId: "g1" })
+    db.gamePlayer.findUnique.mockResolvedValue(null)
+    expect(await actions.completeRaceAction("r1")).toBe("You are not in this game.")
+  })
+
+  it("the Game carries on after a Race that isn't the last", async () => {
+    setUp({ raceNumber: 3 })
+    await actions.completeRaceAction("r1")
+    expect(db.game.updateMany).not.toHaveBeenCalled()
+    expect(payloadOf("race-completed").gameComplete).toBe(false)
+  })
+
+  it("the final Race ends the Game", async () => {
+    setUp({ raceNumber: 6 })
+    await actions.completeRaceAction("r1")
+    expect(db.game.updateMany).toHaveBeenCalledWith({ where: { id: "g1", status: "ACTIVE" }, data: { status: "COMPLETE" } })
+    expect(payloadOf("race-completed").gameComplete).toBe(true)
+  })
+})
+
+describe("game end", () => {
+  const finished = (over: Record<string, unknown> = {}) => ({
+    ...game({ status: "COMPLETE" }),
+    players: [
+      { id: "gp-sam", balance: 9000, user: { name: "Sam" } },
+      { id: "gp-ann", balance: 12000, user: { name: "Ann" } },
+    ],
+    ...over,
+  })
+
+  it("the Host reveals the winner with final standings", async () => {
+    signInAs(HOST)
+    db.game.findUnique.mockResolvedValue(finished())
+    expect(await actions.revealWinnerAction("g1")).toBeNull()
+    const { standings } = payloadOf("winner-revealed")
+    expect(standings[0]).toMatchObject({ name: "Ann", rank: 1, winner: true })
+  })
+
+  it("can't reveal a winner before the Game is over", async () => {
+    signInAs(HOST)
+    db.game.findUnique.mockResolvedValue(finished({ status: "ACTIVE" }))
+    expect(await actions.revealWinnerAction("g1")).toBe("The game isn't over yet.")
+  })
+
+  it("only the Host can reveal the winner or show standings", async () => {
+    db.game.findUnique.mockResolvedValue(finished())
+    expect(await actions.revealWinnerAction("g1")).toBe("Only the host can do that.")
+    expect(await actions.showStandingsAction("g1")).toBe("Only the host can do that.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("no more betting once every Race has been run", async () => {
+    signInAs(HOST)
+    db.game.findUnique.mockResolvedValue(game({ raceCount: 2 }))
+    db.race.findMany.mockResolvedValue([{ status: "COMPLETE" }, { status: "COMPLETE" }])
+    expect(await actions.openBettingAction("g1")).toBe("All races have been run.")
+  })
+})
+
+describe("opening betting", () => {
+  beforeEach(() => signInAs(HOST))
+
+  it("never sends finishing positions while the Betting Window is open", async () => {
+    db.game.findUnique.mockResolvedValue(game())
+    db.race.findMany.mockResolvedValue([])
+    const stable = Array.from({ length: 16 }, (_, i) => ({
+      id: `s${i}`, name: `Horse ${i}`, runningStyle: "stalker", stamina: "stayer", preferredGoing: "good",
+      ability: i / 16, consistency: 1,
+    }))
+    db.stableHorse.findMany.mockResolvedValue(stable)
+    db.race.create.mockResolvedValue({ id: "r1" })
+    expect(await actions.openBettingAction("g1")).toBeNull()
+    const sent = payloadOf("betting-open")
+    expect(sent.race.horses).toHaveLength(8)
+    expect(JSON.stringify(sent)).not.toMatch(/finishPosition|finishOrder|ability|consistency|seed|script/)
+  })
+
+  it("won't open a second Race while one is in progress", async () => {
+    db.game.findUnique.mockResolvedValue(game())
+    db.race.findMany.mockResolvedValue([{ status: "RACING" }])
+    expect(await actions.openBettingAction("g1")).toBe("A race is already in progress.")
+  })
+})
