@@ -206,9 +206,12 @@ export default function RaceRoom({
 
   async function handleRaceComplete() {
     if (!race) return
-    // The server settles only once its clock agrees the Race is over
+    // The server settles only once its clock agrees the Race is over. A thrown
+    // call (a settlement that rolled back, a dropped connection) is retried too:
+    // the Race is still RACING, and some screen has to finish the job.
     for (let tries = 0; tries < 10; tries++) {
-      if ((await completeRaceAction(race.id)) !== "not-yet") return
+      const outcome = await completeRaceAction(race.id).catch(() => "not-yet" as const)
+      if (outcome !== "not-yet") return
       await new Promise((r) => setTimeout(r, 1000))
     }
   }
