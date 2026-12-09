@@ -14,6 +14,7 @@ import {
 } from "@/lib/race/race-plan"
 import { buildCommentary, yourHorseCommentary } from "@/lib/race/commentary"
 import { lookFor } from "@/lib/race/look"
+import { sound } from "@/lib/sound/engine"
 
 type HorsePublic = { id: string; name: string; colour: string; odds: string }
 
@@ -51,6 +52,11 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
     const strides: Record<string, number> = Object.fromEntries(plan.finishOrder.map((id, i) => [id, i * 1.7]))
     let completed = false
     let last = performance.now()
+    // Sound: the clock picks up where this screen joins, so a refresh
+    // mid-Race doesn't replay the off or lines already called
+    sound.resetRace(t)
+    let lastPip: number | null = null
+    let spoken = commentary.filter((l) => l.time <= t && t > 0).length
     let raf = 0
 
     function tick(now: number) {
@@ -66,6 +72,14 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
           strides[id] += dt * rate * (v < 0.05 ? 0 : 6 + v * 12)
         }
       }
+      sound.race(plan, t)
+      const pip = elapsed < COUNTDOWN_MS ? Math.min(3, Math.ceil((COUNTDOWN_MS - elapsed) / 1000)) : null
+      if (pip !== null && pip !== lastPip && elapsedMsAtMount < COUNTDOWN_MS) sound.play("pip")
+      lastPip = pip
+      // The commentator reads the newest line as it appears on screen
+      let newest = -1
+      while (spoken < commentary.length && commentary[spoken].time <= t && t > 0) newest = spoken++
+      if (newest >= 0) sound.say(commentary[newest].text, commentary[newest].tone !== "normal")
       setSnap({
         t,
         strides: { ...strides },
@@ -79,7 +93,7 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [plan, elapsedMsAtMount])
+  }, [plan, elapsedMsAtMount, commentary])
 
   const { t, strides, countdown } = snap
   const states = stateAt(plan, t)

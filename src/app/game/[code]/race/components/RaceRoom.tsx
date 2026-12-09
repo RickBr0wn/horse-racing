@@ -22,6 +22,8 @@ import HorsePortrait from "./HorsePortrait"
 import { artUrls } from "@/lib/race/cast"
 import { usePreloadImages } from "@/lib/hooks/usePreloadImages"
 import { ui } from "@/app/ui"
+import SoundToggle from "@/app/components/SoundToggle"
+import { usePhaseSounds } from "@/lib/sound/usePhaseSounds"
 
 type HorsePublic = PublicHorse
 type BetSummary = {
@@ -77,6 +79,7 @@ export default function RaceRoom({
   const [race, setRace] = useState<RaceData | null>(initialRace)
   // Fetch the Field's art while betting is open, so the race starts with it loaded
   usePreloadImages(artUrls(race?.horses.map((h) => h.name) ?? []))
+  usePhaseSounds(phase)
   const [bettedIds, setBettedIds] = useState<Set<string>>(new Set(initialBettedIds))
   const [betSummaries, setBetSummaries] = useState<BetSummary[] | null>(initialBetSummaries)
   const [runningRace, setRunningRace] = useState<RunningRace | null>(initialRunningRace)
@@ -248,6 +251,7 @@ export default function RaceRoom({
                 📺 TV
               </a>
             )}
+            <SoundToggle defaultOn={false} compact />
             <button
               onClick={() => setShowLeaderboard(true)}
               className="min-h-11 text-xs font-semibold text-emerald-950 bg-amber-400 hover:bg-amber-300 rounded-full px-4"
