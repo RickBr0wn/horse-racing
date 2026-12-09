@@ -42,6 +42,15 @@ export function speak(text: string, excited: boolean) {
   synth.speak(u)
 }
 
+// iOS keeps speech locked until speak() is first called inside a tap, so the
+// sound button speaks one silent, empty line to unlock it
+export function primeSpeech() {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return
+  const u = new SpeechSynthesisUtterance("")
+  u.volume = 0
+  window.speechSynthesis.speak(u)
+}
+
 export function stopSpeaking() {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return
   window.speechSynthesis.cancel()

@@ -8,7 +8,7 @@
 // plus the commentator, who reads the race commentary aloud (voice.ts).
 import { GALLOP_BEATS, SFX, hoofHit, noiseBuffer, type Sfx } from "./synth"
 import { crowdExcitement, cuesBetween, hoofRate } from "./score"
-import { speak, stopSpeaking } from "./voice"
+import { primeSpeech, speak, stopSpeaking } from "./voice"
 import type { RacePlan } from "@/lib/race/race-plan"
 
 const STORAGE_KEY = "race-night:sound"
@@ -37,7 +37,7 @@ class SoundEngine {
   // cheering a moment apart from the TV sounds awful.
   restore(defaultOn: boolean) {
     if (typeof window === "undefined") return
-    const saved = window.localStorage.getItem(STORAGE_KEY)
+    const saved = load()
     this.on = saved === null ? defaultOn : saved === "on"
     this.emit()
   }
@@ -45,7 +45,9 @@ class SoundEngine {
   // Needs a tap the first time each load, so call it from a click handler.
   async enable() {
     this.on = true
-    window.localStorage.setItem(STORAGE_KEY, "on")
+    save("on")
+    // Still inside the tap: iOS only lets speech start from a gesture
+    primeSpeech()
     this.ensureContext()
     await this.ctx?.resume()
     this.emit()
@@ -53,7 +55,7 @@ class SoundEngine {
 
   disable() {
     this.on = false
-    window.localStorage.setItem(STORAGE_KEY, "off")
+    save("off")
     this.setCrowd(0, 0.3)
     stopSpeaking()
     void this.ctx?.suspend()
@@ -174,11 +176,15 @@ class SoundEngine {
     const wobble = ctx.createOscillator()
     const wobbleDepth = ctx.createGain()
     wobble.frequency.value = 0.35
-    wobbleDepth.gain.value = 0.08
+    // The level (crowdLow) feeds a wobble stage, so the wobble scales with
+    // the level and a silent crowd is truly silent
     const crowdLow = ctx.createGain()
     crowdLow.gain.value = 0
-    wobble.connect(wobbleDepth).connect(crowdLow.gain)
-    low.connect(lowFilter).connect(crowdLow).connect(master)
+    const wobbleStage = ctx.createGain()
+    wobbleStage.gain.value = 1
+    wobbleDepth.gain.value = 0.18
+    wobble.connect(wobbleDepth).connect(wobbleStage.gain)
+    low.connect(lowFilter).connect(crowdLow).connect(wobbleStage).connect(master)
 
     const high = ctx.createBufferSource()
     high.buffer = noise
@@ -211,6 +217,23 @@ class SoundEngine {
 
   private emit() {
     for (const fn of this.listeners) fn()
+  }
+}
+
+// Storage can be blocked (strict cookie settings): sound still works, it
+// just won't remember the choice
+function load(): string | null {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+function save(value: "on" | "off") {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, value)
+  } catch {
+    // not remembered
   }
 }
 
