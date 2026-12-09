@@ -25,17 +25,13 @@ export type RoomState = {
   runningRace: { plan: RacePlanInput; elapsedMs: number } | null
   result: ResultData | null
   myBet: { horseId: string; stake: number; passed: boolean } | null
-  // The last Race finished moments ago, so the Host may not have revealed the
-  // winner yet: screens show that Race's result rather than the standings
+  // The latest Race is finished and the Host hasn't revealed the winner yet:
+  // after the last Race, screens show its result rather than the standings
   revealPending: boolean
 }
 
-// We don't store whether the winner has been revealed (that needs a
-// migration), so after this long a finished Game shows its final standings
-export const REVEAL_WINDOW_MS = 10 * 60 * 1000
-
 export async function loadRoomState(
-  game: { id: string; players: { id: string; balance: number }[] },
+  game: { id: string; winnerRevealedAt: Date | null; players: { id: string; balance: number }[] },
   gamePlayerId: string | null,
 ): Promise<RoomState> {
   const state: RoomState = { race: null, bettedIds: [], betSummaries: null, runningRace: null, result: null, myBet: null, revealPending: false }
@@ -86,7 +82,7 @@ export async function loadRoomState(
   }
 
   if (currentRace.status === "COMPLETE") {
-    state.revealPending = !!currentRace.completedAt && Date.now() - currentRace.completedAt.getTime() < REVEAL_WINDOW_MS
+    state.revealPending = game.winnerRevealedAt === null
     state.result = {
       ...summariseRace(simulation, bets.map((bet) => ({
         gamePlayerId: bet.gamePlayerId,

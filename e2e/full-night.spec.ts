@@ -97,4 +97,8 @@ test("a full night: four Races, a Bet change, a refresh mid-Race, a Bailout, the
   }
   for (const name of ["Hosty", "Sam", "Ann", "Joe"]) await expect(sam.getByText(name, { exact: true }).first()).toBeVisible()
   await sam.screenshot({ path: "test-results/night-standings.png", fullPage: true })
+
+  // A refresh after the reveal lands on the standings, not back on "waiting for the Host"
+  await joe.reload()
+  await expect(joe.getByRole("heading", { name: "Final standings" })).toBeVisible({ timeout: 15_000 })
 })

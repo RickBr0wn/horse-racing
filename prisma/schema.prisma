@@ -27,6 +27,9 @@ model Game {
   startingMoney  Int          @default(100000)
   bailoutEnabled Boolean      @default(true)
   createdAt      DateTime     @default(now())
+  // Set when the Host reveals the winner. Until then, a refreshed screen after
+  // the last Race shows that Race's result, so it never spoils the reveal.
+  winnerRevealedAt DateTime?
   players        GamePlayer[]
   races          Race[]
   stable         StableHorse[]
