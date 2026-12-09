@@ -35,3 +35,13 @@ body {
   from { transform: translateY(12px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+/* Registered as a theme animation so Tailwind keeps the keyframes (unused
+   top-level keyframes are dropped from the build). Use: animate-confetti-fall */
+@theme {
+  --animate-confetti-fall: confetti-fall 4s linear infinite;
+  @keyframes confetti-fall {
+    from { transform: translateY(0) rotate(0deg); }
+    to { transform: translateY(110vh) rotate(720deg); }
+  }
+}

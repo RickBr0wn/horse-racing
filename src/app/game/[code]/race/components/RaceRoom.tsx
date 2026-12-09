@@ -2,15 +2,19 @@
 
 import { useEffect, useRef, useState } from "react"
 import { getPusherClient } from "@/lib/pusher-client"
-import { openBettingAction, closeBettingAction, startRaceAction, completeRaceAction } from "../../actions"
+import {
+  openBettingAction, closeBettingAction, startRaceAction, completeRaceAction, revealWinnerAction, showStandingsAction,
+} from "../../actions"
 import { formatMoney } from "@/lib/format"
-import BettingPanel from "./BettingPanel"
+import BettingPanel, { type MyBet } from "./BettingPanel"
+import { WinnerScreen, FinalStandings } from "./GameEnd"
+import LeaderboardOverlay from "./LeaderboardOverlay"
 import PlayerBetStatus from "./PlayerBetStatus"
 import RaceTrack from "./RaceTrack"
 import ResultsPanel from "./ResultsPanel"
 import BettingHistory, { type BetHistoryEntry } from "./BettingHistory"
 import type { RacePlanInput } from "@/lib/race/race-plan"
-import type { HorseFinish, ResultSummary } from "@/lib/race/settlement"
+import { BAILOUT_AMOUNT, finalStandings, type HorseFinish, type ResultSummary, type Standing } from "@/lib/race/settlement"
 
 type HorsePublic = { id: string; name: string; colour: string; odds: string; decimalOdds: number }
 type BetSummary = {
@@ -25,12 +29,13 @@ export type ResultData = {
   results: ResultSummary[]
   updatedBalances: Record<string, number>
   bailedOut: string[] // gamePlayerIds topped up after this Race
+  gameComplete?: boolean
 }
 
-type Phase = "waiting" | "betting-open" | "betting-closed" | "racing" | "results"
+type Phase = "waiting" | "betting-open" | "betting-closed" | "racing" | "results" | "winner" | "standings"
 
 type Props = {
-  game: { id: string; code: string; raceCount: number; hostId: string }
+  game: { id: string; code: string; raceCount: number; hostId: string; startingMoney: number }
   currentPlayer: { id: string; userId: string; name: string; balance: number }
   players: Player[]
   isHost: boolean
@@ -40,13 +45,17 @@ type Props = {
   initialBettingHistory: BetHistoryEntry[]
   initialRunningRace: RunningRace | null
   initialResult: ResultData | null
+  initialMyBet: MyBet | null
+  initialGameComplete: boolean
 }
 
 export default function RaceRoom({
   game, currentPlayer, players: initialPlayers, isHost,
   initialRace, initialBettedIds, initialBetSummaries, initialBettingHistory, initialRunningRace, initialResult,
+  initialMyBet, initialGameComplete,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => {
+    if (initialGameComplete) return "standings"
     if (!initialRace) return "waiting"
     if (initialRace.status === "BETTING_OPEN") return "betting-open"
     if (initialRace.status === "BETTING_CLOSED") return "betting-closed"
@@ -67,6 +76,13 @@ export default function RaceRoom({
   const [closingBetting, setClosingBetting] = useState(false)
   const [startingRace, setStartingRace] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [myBet, setMyBet] = useState<MyBet | null>(initialMyBet)
+  const [gameComplete, setGameComplete] = useState(initialGameComplete)
+  const [standings, setStandings] = useState<Standing[] | null>(() =>
+    initialGameComplete ? finalStandings(initialPlayers) : null,
+  )
+  const [showLeaderboard, setShowLeaderboard] = useState(false)
+  const [endingBusy, setEndingBusy] = useState(false)
 
   useEffect(() => { raceRef.current = race }, [race])
 
@@ -80,12 +96,33 @@ export default function RaceRoom({
       setBetSummaries(null)
       setRunningRace(null)
       setResultData(null)
+      setMyBet(null)
       setPhase("betting-open")
       setOpeningBetting(false)
     })
 
     channel.bind("bet-placed", (data: { gamePlayerId: string }) => {
       setBettedIds((prev) => new Set([...prev, data.gamePlayerId]))
+    })
+
+    channel.bind("bet-cancelled", (data: { gamePlayerId: string }) => {
+      setBettedIds((prev) => {
+        const next = new Set(prev)
+        next.delete(data.gamePlayerId)
+        return next
+      })
+    })
+
+    channel.bind("winner-revealed", (data: { standings: Standing[] }) => {
+      setStandings(data.standings)
+      setPhase("winner")
+      setEndingBusy(false)
+    })
+
+    channel.bind("final-standings", (data: { standings: Standing[] }) => {
+      setStandings(data.standings)
+      setPhase("standings")
+      setEndingBusy(false)
     })
 
     channel.bind("betting-closed", (data: { betSummaries: BetSummary[] }) => {
@@ -102,6 +139,7 @@ export default function RaceRoom({
 
     channel.bind("race-completed", (data: ResultData) => {
       setResultData(data)
+      if (data.gameComplete) setGameComplete(true)
       setPhase("results")
       const newBal = data.updatedBalances[currentPlayer.id]
       if (newBal !== undefined) setMyBalance(newBal)
@@ -159,17 +197,49 @@ export default function RaceRoom({
     await completeRaceAction(race.id)
   }
 
+  async function runEnding(action: (gameId: string) => Promise<string | null>) {
+    setEndingBusy(true)
+    setActionError(null)
+    const err = await action(game.id)
+    if (err) { setActionError(err); setEndingBusy(false) }
+  }
+
+  // Change from the most recent Race, for the Leaderboard
+  const lastChange: Record<string, number> = {}
+  for (const r of resultData?.results ?? []) {
+    if (!r.passed) lastChange[r.gamePlayerId] = r.winPayout + r.placePayout - r.stake
+  }
+  for (const id of resultData?.bailedOut ?? []) lastChange[id] = (lastChange[id] ?? 0) + BAILOUT_AMOUNT
+
+  const wide = phase === "racing" ? "max-w-6xl" : phase === "results" || phase === "winner" ? "max-w-4xl" : "max-w-md"
+
   const raceLabel = race
     ? `Race ${race.raceNumber} of ${game.raceCount}`
     : `Race Night (${game.raceCount} races)`
 
   return (
     <main className="min-h-screen bg-emerald-950 px-4 py-10">
-      <div className={`${phase === "racing" ? "max-w-6xl" : "max-w-md"} mx-auto space-y-6`}>
-        <div className="flex justify-between items-center">
+      <div className={`${wide} mx-auto space-y-6`}>
+        <div className="flex justify-between items-center gap-3">
           <span className="text-emerald-400 text-sm">{raceLabel}</span>
-          <span className="text-white text-sm font-medium">{currentPlayer.name}</span>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setShowLeaderboard(true)}
+              className="text-xs font-semibold text-emerald-950 bg-amber-400 hover:bg-amber-300 rounded-full px-3 py-1"
+            >
+              🏆 Leaderboard
+            </button>
+            <span className="text-white text-sm font-medium">{currentPlayer.name}</span>
+          </div>
         </div>
+        {showLeaderboard && (
+          <LeaderboardOverlay
+            players={players}
+            lastChange={lastChange}
+            currentPlayerId={currentPlayer.id}
+            onClose={() => setShowLeaderboard(false)}
+          />
+        )}
 
         <div className="text-center">
           <p className="text-emerald-400 text-xs uppercase tracking-widest mb-1">Balance</p>
@@ -226,7 +296,8 @@ export default function RaceRoom({
               raceId={race.id}
               horses={race.horses}
               playerBalance={myBalance}
-              hasBet={bettedIds.has(currentPlayer.id)}
+              myBet={myBet}
+              onMyBetChange={setMyBet}
             />
 
             <PlayerBetStatus
@@ -349,9 +420,26 @@ export default function RaceRoom({
             isHost={isHost}
             onOpenNextRace={handleOpenBetting}
             openingNextRace={openingBetting}
+            gameComplete={gameComplete}
+            onRevealWinner={() => runEnding(revealWinnerAction)}
+            revealing={endingBusy}
           />
         )}
-        <BettingHistory history={bettingHistory} />
+
+        {/* GAME END */}
+        {phase === "winner" && standings && (
+          <WinnerScreen
+            standings={standings}
+            isHost={isHost}
+            busy={endingBusy}
+            onShowStandings={() => runEnding(showStandingsAction)}
+          />
+        )}
+        {phase === "standings" && standings && (
+          <FinalStandings standings={standings} startingMoney={game.startingMoney} currentPlayerId={currentPlayer.id} />
+        )}
+
+        {phase !== "winner" && <BettingHistory history={bettingHistory} />}
       </div>
     </main>
   )

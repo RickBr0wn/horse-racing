@@ -40,7 +40,7 @@ export default function BettingHistory({ history }: Props) {
               <span className={`text-sm font-semibold tabular-nums ${
                 net > 0 ? "text-emerald-400" : net < 0 ? "text-red-400" : "text-white/30"
               }`}>
-                {net > 0 ? "+" : ""}{net === 0 ? "—" : formatMoney(net)}
+                {net > 0 ? "+" : ""}{net === 0 ? "£0" : formatMoney(net)}
               </span>
             </div>
           )

@@ -1,59 +1,91 @@
 "use client"
 
 import { useState } from "react"
-import { placeBetAction, passBetAction } from "../../actions"
+import { placeBetAction, passBetAction, changeBetAction, cancelBetAction } from "../../actions"
 import { formatMoney } from "@/lib/format"
+import { MIN_STAKE, type PublicHorse } from "@/lib/race/settlement"
 
-type HorsePublic = {
-  id: string
-  name: string
-  colour: string
-  odds: string
-  decimalOdds: number
-}
+export type MyBet = { horseId: string; stake: number; passed: boolean }
 
 type Props = {
   raceId: string
-  horses: HorsePublic[]
+  horses: PublicHorse[]
   playerBalance: number
-  hasBet: boolean
+  myBet: MyBet | null
+  onMyBetChange: (bet: MyBet | null) => void
 }
 
-export default function BettingPanel({ raceId, horses, playerBalance, hasBet }: Props) {
+export default function BettingPanel({ raceId, horses, playerBalance, myBet, onMyBetChange }: Props) {
+  const [editing, setEditing] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [stakeInput, setStakeInput] = useState("10")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (hasBet) {
+  async function run(action: () => Promise<string | null>, onSuccess: () => void) {
+    setSubmitting(true)
+    setError(null)
+    const err = await action()
+    setSubmitting(false)
+    if (err) setError(err)
+    else onSuccess()
+  }
+
+  function startChange() {
+    setSelectedId(myBet && !myBet.passed ? myBet.horseId : null)
+    setStakeInput(myBet && !myBet.passed ? String(myBet.stake / 100) : "10")
+    setError(null)
+    setEditing(true)
+  }
+
+  // Already acted: show the Bet with Change and Cancel
+  if (myBet && !editing) {
+    const horse = horses.find((h) => h.id === myBet.horseId)
     return (
-      <div className="bg-white/10 rounded-2xl p-5 text-center space-y-2">
-        <p className="text-3xl">✅</p>
-        <p className="text-white font-semibold">Bet placed</p>
-        <p className="text-emerald-500 text-xs mt-1">Waiting for all players...</p>
+      <div className="bg-white/10 rounded-2xl p-5 text-center space-y-3">
+        <p className="text-3xl">{myBet.passed ? "🙈" : "✅"}</p>
+        {myBet.passed ? (
+          <p className="text-white font-semibold">You&apos;re sitting this one out</p>
+        ) : (
+          <p className="text-white font-semibold">
+            {formatMoney(myBet.stake)} each-way on{" "}
+            <span style={{ color: horse?.colour }}>{horse?.name}</span>{" "}
+            <span className="text-amber-400">{horse?.odds}</span>
+          </p>
+        )}
+        <p className="text-emerald-500 text-xs">Waiting for all players... You can change your mind until betting closes.</p>
+        {error && <p className="text-sm text-red-300">{error}</p>}
+        <div className="flex gap-2 justify-center">
+          <button
+            onClick={startChange}
+            disabled={submitting}
+            className="px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
+          >
+            {myBet.passed ? "Place a Bet instead" : "Change"}
+          </button>
+          <button
+            onClick={() => run(() => cancelBetAction(raceId), () => onMyBetChange(null))}
+            disabled={submitting}
+            className="px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
+          >
+            {submitting ? "..." : myBet.passed ? "Undo Pass" : "Cancel Bet"}
+          </button>
+        </div>
       </div>
     )
   }
 
-  async function handleBet() {
-    if (!selectedId) return
-    const stake = Math.round(parseFloat(stakeInput) * 100)
-    if (isNaN(stake) || stake < 1000) { setError("Minimum bet is £10."); return }
-    setSubmitting(true)
-    setError(null)
-    const err = await placeBetAction(raceId, selectedId, stake)
-    if (err) { setError(err); setSubmitting(false) }
-  }
-
-  async function handlePass() {
-    setSubmitting(true)
-    setError(null)
-    const err = await passBetAction(raceId)
-    if (err) { setError(err); setSubmitting(false) }
-  }
-
   const stakePence = Math.round(parseFloat(stakeInput) * 100) || 0
-  const canBet = selectedId !== null && stakePence >= 1000 && stakePence <= playerBalance
+  const canBet = selectedId !== null && stakePence >= MIN_STAKE && stakePence <= playerBalance
+
+  function handleBet() {
+    if (!selectedId || !canBet) return
+    const horseId = selectedId
+    run(
+      () => (myBet ? changeBetAction(raceId, horseId, stakePence) : placeBetAction(raceId, horseId, stakePence)),
+      () => { onMyBetChange({ horseId, stake: stakePence, passed: false }); setEditing(false) },
+    )
+  }
 
   return (
     <div className="space-y-4">
@@ -95,9 +127,7 @@ export default function BettingPanel({ raceId, horses, playerBalance, hasBet }: 
         </div>
 
         {error && (
-          <p className="text-sm text-red-300 bg-red-900/30 border border-red-700 rounded-lg px-3 py-2">
-            {error}
-          </p>
+          <p className="text-sm text-red-300 bg-red-900/30 border border-red-700 rounded-lg px-3 py-2">{error}</p>
         )}
 
         <div className="flex gap-2">
@@ -106,15 +136,25 @@ export default function BettingPanel({ raceId, horses, playerBalance, hasBet }: 
             disabled={!canBet || submitting}
             className="flex-1 py-2.5 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors"
           >
-            {submitting ? "Placing..." : "Place Bet"}
+            {submitting ? "Saving..." : myBet ? "Save changes" : "Place Bet"}
           </button>
-          <button
-            onClick={handlePass}
-            disabled={submitting}
-            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
-          >
-            Pass
-          </button>
+          {myBet ? (
+            <button
+              onClick={() => { setEditing(false); setError(null) }}
+              disabled={submitting}
+              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
+            >
+              Back
+            </button>
+          ) : (
+            <button
+              onClick={() => run(() => passBetAction(raceId), () => onMyBetChange({ horseId: "", stake: 0, passed: true }))}
+              disabled={submitting}
+              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
+            >
+              Pass
+            </button>
+          )}
         </div>
       </div>
     </div>
