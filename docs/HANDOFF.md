@@ -58,8 +58,20 @@
 | 19 | Black Magic | black, purple mane | magician's cape | mysterious |
 | 20 | Highland Fling | shaggy grey | tartan beret | dancer |
 
+## Adding a horse (once its art is approved)
+1. Save the two approved images as `docs/art/approved/<slug>-run.png` and `docs/art/approved/<slug>-portrait.png`. The slug is the name in lower case with hyphens, e.g. `turkey-trot`.
+2. Run `pnpm art`. It rebuilds everything in `public/art/stable/` and `src/lib/race/art-manifest.json`, and takes a few seconds.
+3. Open `docs/art/preview.png` and check the new horse: clean edge on the dark green, and its saddle cloth showing in a lane colour.
+4. Commit the PNGs, the new WebP files, the manifest and the preview together. A test fails if a pair is in `approved/` but missing from the manifest, so a forgotten `pnpm art` shows up in CI.
+
+What `pnpm art` does, for each pair:
+- makes the character fully opaque (the ChatGPT PNGs are about 95% opaque) and removes the haze of specks around the sticker border
+- crops to the character and fits it into a fixed canvas (run 640x512, portrait 384x384), so every horse is the same size
+- exports compressed WebP (about 70 KB per horse)
+- saves `<slug>-cloth.webp`: the cyan saddle cloth in white, with its shading, so code can recolour it to the lane colour. If it prints "no saddle cloth found", the cloth isn't flat cyan: redo the art.
+
 ## What Claude builds once the art is in (milestone 7, branch `feature/m7-character-art`)
-1. **A processing script** for every image:
+1. **A processing script** for every image (done: `pnpm art`, see above):
    - make the horse fully solid (the ChatGPT PNGs are only about 95% opaque) and remove the faint haze of specks around the border
    - crop to the character and scale every horse to the same size
    - find the cyan saddle cloth so it can be recoloured to the lane colour

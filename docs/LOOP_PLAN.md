@@ -5,6 +5,10 @@ Written 2026-12-09 for an unattended `/loop`. Each iteration: read this file, ta
 Suggested loop prompt:
 > Work through docs/LOOP_PLAN.md: take the first unticked task, complete it to the quality bar, tick it, then continue. Stop only at a Rich-only gate.
 
+## Notes for Rich (newest first)
+- **2026-12-09: stray `public/artwork/` folder left in place.** It's untracked, so it won't be committed. It holds an older export of Copper Kettle (same size, different bytes from the approved files, saved at 01:03 that morning), so check you don't need it, then delete it. Claude's permission settings blocked deleting it: delete it yourself when convenient.
+- **2026-12-09: branch protection is not on.** GitHub only offers it (and rulesets) on public repos or GitHub Pro, and this repo is private on the free plan. Options: make the repo public, upgrade to Pro (about $4 a month), or live without it. Until then Claude checks `gh pr checks` itself and never merges a PR that isn't green.
+
 ## Ground rules
 - **Branches and PRs:** one branch and one PR per task group (the headings below), branched from a fresh `main`.
 - **Claude merges its own PRs (Rich approved, 2026-12-09)**, but only when all of these hold:
@@ -30,6 +34,7 @@ Suggested loop prompt:
 
 ## Merge log
 _(newest last)_
+- 2026-12-09, #12: CI workflow, coverage, server action tests, Playwright setup.
 
 ---
 
@@ -38,12 +43,12 @@ _(newest last)_
 - [x] Vitest config with coverage reporting (report only, no threshold to game).
 - [x] Fill test gaps in existing logic: odds pricing, Bailout rules, Bet change and cancel, game end. Server actions get tests with the database mocked at the Prisma boundary.
 - [x] Playwright set up for the end-to-end smoke test in section F (runs locally against the dev database; not in CI yet, because it needs Neon and Pusher credentials).
-- [ ] Merge this PR, then turn on branch protection for `main` with `gh api`: require the CI check to pass before merging, block force pushes and deletion. Leave admin bypass off so Claude can't merge a red PR either. Then start section A.
+- [x] Merge this PR, then turn on branch protection (merged #12; protection blocked on the free plan, see notes above) for `main` with `gh api`: require the CI check to pass before merging, block force pushes and deletion. Leave admin bypass off so Claude can't merge a red PR either. Then start section A.
 
 ## A. Art pipeline (milestone 7, branch `feature/m7-character-art`)
-- [ ] This branch already has one unmerged commit (art direction and prompts); rebase it onto the fresh `main` after section 0 merges. Commit the approved art, the prompts and this plan on it. Delete the stray `public/artwork/` folder (it only holds a copy of Copper Kettle).
-- [ ] Processing script (`scripts/process-art.ts`, `pnpm art`): for every pair in `docs/art/approved/`, make the character fully opaque, remove the speck haze around the sticker border, crop to the character, scale every horse to the same size, export compressed WebP to `public/art/stable/`, and produce a saddle cloth mask (the flat cyan area) so code can recolour it per lane. Idempotent; rerun whenever horses are added. Check the output by eye on the dark green background.
-- [ ] Document the "add a horse" steps in HANDOFF.md.
+- [x] This branch already has one unmerged commit (art direction and prompts); rebase it onto the fresh `main` after section 0 merges. Commit the approved art, the prompts and this plan on it. Delete the stray `public/artwork/` folder (it only holds a copy of Copper Kettle).
+- [x] Processing script (`scripts/process-art.ts`, `pnpm art`): for every pair in `docs/art/approved/`, make the character fully opaque, remove the speck haze around the sticker border, crop to the character, scale every horse to the same size, export compressed WebP to `public/art/stable/`, and produce a saddle cloth mask (the flat cyan area) so code can recolour it per lane. Idempotent; rerun whenever horses are added. Check the output by eye on the dark green background.
+- [x] Document the "add a horse" steps in HANDOFF.md.
 
 ## B. Fixed cast in code (milestone 7)
 - [ ] The 20 characters from HANDOFF.md as data: name, coat, accessory, personality, joke line, fixed Running Style and Stamina (spread so every style is represented and the cast is balanced; check against the balance simulator's targets), and whether art exists (derived from the processed files).
