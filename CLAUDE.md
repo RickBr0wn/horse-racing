@@ -34,4 +34,8 @@ Read `docs/ROADMAP.md` for current priorities and the order of work. Tick items 
 pnpm dev          # start dev server
 pnpm db:migrate   # run prisma migrate dev
 pnpm db:studio    # open Prisma Studio
+pnpm lint         # eslint
+pnpm typecheck    # route types + tsc
+pnpm test         # vitest (test:coverage for a report)
+pnpm e2e          # playwright, local only: uses the dev database and Pusher
 ```

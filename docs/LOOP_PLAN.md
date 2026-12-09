@@ -1,0 +1,81 @@
+# Loop plan: take the game to release quality
+
+Written 2026-12-09 for an unattended `/loop`. Each iteration: read this file, take the **first unticked task**, finish it to the quality bar below, tick it (with the PR number), then carry on. Read `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/ROADMAP.md` and `docs/HANDOFF.md` once at the start of a fresh session.
+
+Suggested loop prompt:
+> Work through docs/LOOP_PLAN.md: take the first unticked task, complete it to the quality bar, tick it, then continue. Stop only at a Rich-only gate.
+
+## Ground rules
+- **Branches and PRs:** one branch and one PR per task group (the headings below), branched from a fresh `main`.
+- **Claude merges its own PRs (Rich approved, 2026-12-09)**, but only when all of these hold:
+  1. CI is green (lint, typecheck, tests, build) and the Vercel preview deployed.
+  2. Checked in the real app, and a `/code-review` of the PR's diff has been run and its real findings fixed.
+  3. **No database migration in the PR.** Merging deploys to production, and the live site would break until the migration runs. Leave those PRs open for Rich, note them in the log, and carry on with work that doesn't depend on them.
+  4. Squash merge, keep the branch.
+  5. If a merge breaks something, fix it forward or open a revert PR. Never force-push `main`.
+  6. Add a line to the merge log below: date, PR number, one-line summary.
+- **GitHub repo settings are allowed (Rich approved, 2026-12-09):** branch protection, required checks, merge options. Still ask before adding repo secrets (never copy values from `.env` into GitHub unasked) and before changing Vercel project settings.
+- **PR descriptions** follow the global CLAUDE.md: the problem, the approach and what was rejected, concepts in plain English.
+- **Next.js 16.2.9:** read the relevant page in `node_modules/next/dist/docs/` before writing Next code.
+- **Domain language** from CONTEXT.md. No em dashes in any copy.
+- **Rich-only gates (stop and leave a note at the top of this file):** merging a PR that breaks the conditions above, applying a migration to the shared Neon database, deleting branches or PRs, anything that costs money. Everything else: pick the recommended default, build it, flag it in the PR.
+- **Don't block on art.** 12 of 20 horses are approved (13 Turkey Trot onwards still to draw). Everything must work with any number of approved horses, and adding a horse later must be: drop two PNGs in `docs/art/approved/`, run one script, done.
+
+## Quality bar (every task)
+- `pnpm lint`, `pnpm test` and `pnpm build` all pass.
+- Seen working in the real app (the `run` skill or a browser), on a phone-sized viewport and on a TV-sized one where relevant. Screenshots in the PR for visual work.
+- New logic has tests. Race and odds logic keeps the milestone 4 targets (ADR 0002).
+- Honours `prefers-reduced-motion`, has loading, empty and error states, and works after a refresh mid-Race.
+- Finishing positions never reach the client before `race-started` (CLAUDE.md key rule).
+
+## Merge log
+_(newest last)_
+
+---
+
+## 0. CI and test foundations (branch `chore/ci`, do this first)
+- [x] GitHub Actions workflow on every PR and push to `main`: pnpm install (cached), `prisma generate`, lint, `tsc --noEmit` (add a `typecheck` script), `pnpm test`, `pnpm build`. Use dummy env values for anything the build reads; no real secrets in CI. If the build truly needs a secret, stop and ask Rich to add it as a repo secret.
+- [x] Vitest config with coverage reporting (report only, no threshold to game).
+- [x] Fill test gaps in existing logic: odds pricing, Bailout rules, Bet change and cancel, game end. Server actions get tests with the database mocked at the Prisma boundary.
+- [x] Playwright set up for the end-to-end smoke test in section F (runs locally against the dev database; not in CI yet, because it needs Neon and Pusher credentials).
+- [ ] Merge this PR, then turn on branch protection for `main` with `gh api`: require the CI check to pass before merging, block force pushes and deletion. Leave admin bypass off so Claude can't merge a red PR either. Then start section A.
+
+## A. Art pipeline (milestone 7, branch `feature/m7-character-art`)
+- [ ] This branch already has one unmerged commit (art direction and prompts); rebase it onto the fresh `main` after section 0 merges. Commit the approved art, the prompts and this plan on it. Delete the stray `public/artwork/` folder (it only holds a copy of Copper Kettle).
+- [ ] Processing script (`scripts/process-art.ts`, `pnpm art`): for every pair in `docs/art/approved/`, make the character fully opaque, remove the speck haze around the sticker border, crop to the character, scale every horse to the same size, export compressed WebP to `public/art/stable/`, and produce a saddle cloth mask (the flat cyan area) so code can recolour it per lane. Idempotent; rerun whenever horses are added. Check the output by eye on the dark green background.
+- [ ] Document the "add a horse" steps in HANDOFF.md.
+
+## B. Fixed cast in code (milestone 7)
+- [ ] The 20 characters from HANDOFF.md as data: name, coat, accessory, personality, joke line, fixed Running Style and Stamina (spread so every style is represented and the cast is balanced; check against the balance simulator's targets), and whether art exists (derived from the processed files).
+- [ ] The Stable draws 16 per Game, preferring characters with art; any without art fall back to the SVG placeholder. Favourite Going and hidden ability stay random per Game. Update ADR 0002 or add an ADR if this changes a decision.
+- [ ] Tests: draw size, no duplicates, fixed stats stay fixed across Games, balance targets still hold.
+
+## C. Art in the race and the betting screen (milestone 7)
+- [ ] Running images replace the SVG runners in the chase cam, with the saddle cloth recoloured to each lane colour.
+- [ ] Expressions (tired, pushing, joy) drawn in code on top of the art, tied to the race script.
+- [ ] Portraits on the betting list, results and leaderboard where horses appear.
+- [ ] Performance: images preloaded before the race starts, no jank on a mid-range phone (check with CPU throttling).
+- [ ] Close out milestone 7 in ROADMAP.md.
+
+## D. Betting card deck (milestone 6)
+- [ ] **Default: variant B (list plus card)**, with C's idea of odds always visible in the list. Reason: fastest to scan for tired Players at a party, and the list is already the fast path. If Rich has given a verdict on #11 by now, build that instead.
+- [ ] Card front: portrait, name, odds, form, running-style icon, joke line. Back: stats in plain words, green or red against today's Going, one-line tip.
+- [ ] Wire into the real Bet flow (place, change, cancel), replacing the current betting list.
+- [ ] Leave a comment on #11 saying it's superseded; Rich closes it.
+
+## E. Shared screen and onboarding (milestone 8, minus the playtest)
+- [ ] TV mode: race and results laid out for the room, phones for betting.
+- [ ] Parade ring on the TV during the Betting Window: the Field walking round, with odds.
+- [ ] Onboarding copy: how to join, how each-way works, clear that no real money is involved.
+- [ ] Playtest #2 stays unticked in ROADMAP.md (needs Rich and real people).
+
+## F. Polish and hardening
+- [ ] End-to-end smoke test of a full night (Host plus 3 Players, all Races, a Bailout, a Bet change, a refresh mid-Race, game end).
+- [ ] Accessibility pass: contrast on the dark green UI, focus states, screen-reader labels on odds and Bet buttons, tap targets at least 44px.
+- [ ] Copy pass: every screen in the game's voice, no em dashes, canonical domain terms.
+- [ ] Visual consistency pass: spacing, type scale and colours across lobby, betting, race, results, leaderboard and winner screens.
+- [ ] Sound (backlog item, optional): crowd noise building into the slow-motion finish, off by default on phones, with a mute control.
+- [ ] Final review: run `/code-review` at high effort over everything since `main`, fix what's real.
+
+## Done
+When every box above is ticked, update ROADMAP.md and HANDOFF.md, list what's waiting on Rich (unmerged PRs and why, migrations, the 8 remaining horses, playtests), and stop the loop.
