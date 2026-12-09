@@ -73,8 +73,9 @@ export function largestComponent(m: Mask): Mask {
   return maskFrom(w, h, (i) => best > 0 && label[i] === best)
 }
 
-// Fill holes: anything not reachable from the image edge through outside pixels
-export function fillHoles(m: Mask): Mask {
+// Fill holes: anything not reachable from the image edge through outside pixels.
+// shouldFill decides per hole (given its pixel indexes); by default every hole fills.
+export function fillHoles(m: Mask, shouldFill: (pixels: number[]) => boolean = () => true): Mask {
   const { width: w, height: h, data } = m
   const outside = new Uint8Array(w * h)
   const stack: number[] = []
@@ -89,7 +90,25 @@ export function fillHoles(m: Mask): Mask {
     if (i >= w) seed(i - w)
     if (i < w * (h - 1)) seed(i + w)
   }
-  return maskFrom(w, h, (i) => !outside[i])
+  const out = maskFrom(w, h, (i) => !outside[i])
+  // Each hole is a 4-connected group of pixels that are neither inside nor outside
+  const seen = new Uint8Array(w * h)
+  for (let start = 0; start < data.length; start++) {
+    if (data[start] || outside[start] || seen[start]) continue
+    const hole: number[] = []
+    seen[start] = 1
+    stack.push(start)
+    while (stack.length) {
+      const i = stack.pop()!
+      hole.push(i)
+      const x = i % w
+      for (const n of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i >= w ? i - w : -1, i < w * (h - 1) ? i + w : -1]) {
+        if (n >= 0 && !data[n] && !outside[n] && !seen[n]) { seen[n] = 1; stack.push(n) }
+      }
+    }
+    if (!shouldFill(hole)) for (const i of hole) out.data[i] = 0
+  }
+  return out
 }
 
 export const and = (a: Mask, b: Mask): Mask => maskFrom(a.width, a.height, (i) => !!(a.data[i] && b.data[i]))
@@ -132,7 +151,11 @@ export function softAlpha(m: Mask): Uint8Array {
 export function stickerMask(alpha: Uint8Array, width: number, height: number, opts = { threshold: 128, open: 3 }): Mask {
   const solid = maskFrom(width, height, (i) => alpha[i] >= opts.threshold)
   const core = largestComponent(erode(solid, opts.open))
-  return fillHoles(and(dilate(core, opts.open), solid))
+  // Fill see-through patches inside the character (the art is only ~95% opaque),
+  // and pinholes, but keep real gaps clear, like a pocket between leg and tail
+  const translucent = (hole: number[]) =>
+    hole.length <= 16 || hole.reduce((sum, i) => sum + alpha[i], 0) / hole.length >= 32
+  return fillHoles(and(dilate(core, opts.open), solid), translucent)
 }
 
 // The flat cyan saddle cloth, from RGBA pixels. Cyan: blue and green high, red low.

@@ -16,6 +16,12 @@ describe("mask helpers", () => {
     expect(show(dilate(erode(m, 1), 1))).toEqual([".......", ".###...", ".###...", ".###...", "......."])
   })
 
+  it("fills only the holes it's told to", () => {
+    const m = draw("#######", "#..#..#", "#..#..#", "#######")
+    // keep the left hole clear, fill the right one
+    expect(show(fillHoles(m, (hole) => hole.every((i) => i % 7 > 3)))).toEqual(["#######", "#..####", "#..####", "#######"])
+  })
+
   it("fills holes but not gaps open to the edge", () => {
     expect(show(fillHoles(draw("#####", "#...#", "#####", "#...#", "#.###")))).toEqual(["#####", "#####", "#####", "#...#", "#.###"])
   })
@@ -48,6 +54,17 @@ describe("stickerMask", () => {
     expect(m.data[3 * w + 3]).toBe(0)
     expect(m.data[20 * w + 31]).toBe(0)
     expect(boundingBox(m)).toEqual({ left: 10, top: 10, width: 20, height: 20 })
+  })
+
+  it("keeps a real see-through gap clear, like a pocket between leg and tail", () => {
+    const w = 60, h = 60
+    const alpha = new Uint8Array(w * h)
+    for (let y = 5; y < 55; y++) for (let x = 5; x < 55; x++) alpha[y * w + x] = 242
+    for (let y = 30; y < 40; y++) for (let x = 30; x < 40; x++) alpha[y * w + x] = 0 // 100px clear pocket
+    for (let y = 14; y < 18; y++) for (let x = 14; x < 18; x++) alpha[y * w + x] = 100 // translucent patch
+    const m = stickerMask(alpha, w, h)
+    expect(m.data[35 * w + 35]).toBe(0)
+    expect(m.data[15 * w + 15]).toBe(1)
   })
 })
 

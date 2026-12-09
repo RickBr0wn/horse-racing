@@ -12,7 +12,7 @@
 //     a lane colour, for checking by eye
 //
 // Idempotent: same input, same output. Rerun whenever a horse is added.
-import { readdirSync, mkdirSync, rmSync, writeFileSync, existsSync } from "node:fs"
+import { readdirSync, mkdirSync, rmSync, renameSync, writeFileSync, existsSync } from "node:fs"
 import path from "node:path"
 import sharp from "sharp"
 import { boundingBox, clothMask, softAlpha, stickerMask } from "./art/mask.mts"
@@ -20,6 +20,9 @@ import { boundingBox, clothMask, softAlpha, stickerMask } from "./art/mask.mts"
 const ROOT = path.resolve(import.meta.dirname, "..")
 const SOURCE = path.join(ROOT, "docs/art/approved")
 const OUT = path.join(ROOT, "public/art/stable")
+// Built here first and swapped in only when every horse succeeds, so a bad
+// image never leaves the committed art half-deleted
+const STAGING = path.join(ROOT, "public/art/.stable-staging")
 const MANIFEST = path.join(ROOT, "src/lib/race/art-manifest.json")
 const PREVIEW = path.join(ROOT, "docs/art/preview.png")
 
@@ -34,7 +37,9 @@ const WEBP = { quality: 82, alphaQuality: 90, effort: 6 }
 type Raw = { data: Uint8Array; width: number; height: number }
 
 async function readRaw(file: string): Promise<Raw> {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  // Force 8-bit sRGB with alpha, so a greyscale PNG still gives 4 bytes per pixel
+  const { data, info } = await sharp(file).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  if (info.channels !== 4) throw new Error(`${path.basename(file)}: expected 4 channels, got ${info.channels}`)
   return { data: new Uint8Array(data.buffer, data.byteOffset, data.length), width: info.width, height: info.height }
 }
 
@@ -129,8 +134,8 @@ async function main() {
   const files = readdirSync(SOURCE)
   const slugs = [...new Set(files.filter((f) => /-(run|portrait)\.png$/.test(f)).map((f) => f.replace(/-(run|portrait)\.png$/, "")))].sort()
 
-  rmSync(OUT, { recursive: true, force: true })
-  mkdirSync(OUT, { recursive: true })
+  rmSync(STAGING, { recursive: true, force: true })
+  mkdirSync(STAGING, { recursive: true })
 
   const manifest: ArtEntry[] = []
   for (const slug of slugs) {
@@ -140,22 +145,30 @@ async function main() {
       console.warn(`skip ${slug}: needs both ${slug}-run.png and ${slug}-portrait.png`)
       continue
     }
-    const runImg = await toCanvas(cleanSticker(await readRaw(run)), "run")
-    await writeWebp(runImg, path.join(OUT, `${slug}-run.webp`))
-    const portraitImg = await toCanvas(cleanSticker(await readRaw(portrait)), "portrait")
-    await writeWebp(portraitImg, path.join(OUT, `${slug}-portrait.webp`))
-    const cloth = clothImage(runImg)
-    if (cloth) await writeWebp(cloth, path.join(OUT, `${slug}-cloth.webp`))
-    else console.warn(`${slug}: no saddle cloth found, lane colour won't show`)
+    try {
+      const runImg = await toCanvas(cleanSticker(await readRaw(run)), "run")
+      await writeWebp(runImg, path.join(STAGING, `${slug}-run.webp`))
+      const portraitImg = await toCanvas(cleanSticker(await readRaw(portrait)), "portrait")
+      await writeWebp(portraitImg, path.join(STAGING, `${slug}-portrait.webp`))
+      const cloth = clothImage(runImg)
+      if (cloth) await writeWebp(cloth, path.join(STAGING, `${slug}-cloth.webp`))
+      else console.warn(`${slug}: no saddle cloth found, lane colour won't show`)
 
-    manifest.push({
-      slug,
-      run: `/art/stable/${slug}-run.webp`,
-      portrait: `/art/stable/${slug}-portrait.webp`,
-      cloth: cloth ? `/art/stable/${slug}-cloth.webp` : null,
-    })
-    console.log(`✓ ${slug}${cloth ? "" : " (no cloth)"}`)
+      manifest.push({
+        slug,
+        run: `/art/stable/${slug}-run.webp`,
+        portrait: `/art/stable/${slug}-portrait.webp`,
+        cloth: cloth ? `/art/stable/${slug}-cloth.webp` : null,
+      })
+      console.log(`✓ ${slug}${cloth ? "" : " (no cloth)"}`)
+    } catch (err) {
+      rmSync(STAGING, { recursive: true, force: true })
+      throw new Error(`${slug}: ${err instanceof Error ? err.message : err}. Nothing was changed.`)
+    }
   }
+
+  rmSync(OUT, { recursive: true, force: true })
+  renameSync(STAGING, OUT)
 
   writeFileSync(MANIFEST, JSON.stringify({ canvas: CANVAS, horses: manifest }, null, 2) + "\n")
   await writePreview(manifest)
