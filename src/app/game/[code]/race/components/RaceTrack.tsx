@@ -69,7 +69,7 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
       setSnap({
         t,
         strides: { ...strides },
-        countdown: elapsed < COUNTDOWN_MS ? Math.ceil((COUNTDOWN_MS - elapsed) / 1000) : null,
+        countdown: elapsed < COUNTDOWN_MS ? Math.min(3, Math.ceil((COUNTDOWN_MS - elapsed) / 1000)) : null, // 3, 2, 1 (the extra 0.2s holds the 3)
       })
       if (t >= plan.tEnd && !completed) {
         completed = true
@@ -255,12 +255,15 @@ function ChaseCam({ order, states, t, strides, looks, arts, still, names, yourHo
           )
         }
         const art = arts[id]
+        const boxLeft = x - (art ? artWidth * ART_NOSE : horseSize * 0.88)
+        // The YOU badge goes behind the tail, unless that's off the left edge (in the stalls)
+        const badgeBehind = boxLeft > 40
         return (
-          <div key={id} className="absolute" style={{ left: x - (art ? artWidth * ART_NOSE : horseSize * 0.88), top: y, zIndex: isYours ? 30 : lane }}>
+          <div key={id} className="absolute" style={{ left: boxLeft, top: y, zIndex: isYours ? 30 : lane }}>
             <div className="relative">
               {isYours && (
                 // behind the tail, in its own lane: above the head it overlaps the lane above
-                <span className="absolute top-1/2 right-full -translate-y-1/2 mr-0.5 bg-amber-400 text-black text-[10px] font-black px-1.5 rounded-full shadow z-10">
+                <span className={`absolute top-1/2 -translate-y-1/2 ${badgeBehind ? "right-full mr-0.5" : "left-full ml-0.5"} bg-amber-400 text-black text-[10px] font-black px-1.5 rounded-full shadow z-10`}>
                   YOU
                 </span>
               )}
