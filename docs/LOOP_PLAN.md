@@ -49,6 +49,7 @@ _(newest last)_
 - 2026-12-09: Rich applied #20's migration; full-night e2e passes.
 - 2026-12-09, #24 (merged at Rich's request): welcome screens, with the cast galloping in and a lobby menu fronted by cast characters.
 - 2026-12-09, #25: sound (synthesised crowd, hooves, bell, fanfare, browser-voice commentator; TV on, phones off).
+- 2026-12-09, #26: final review fixes (Stable created once behind a per-Game lock; odds ladder below 6/4), roadmap and handoff updated. Loop complete.
 
 ---
 
