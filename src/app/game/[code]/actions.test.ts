@@ -14,15 +14,17 @@ const db = vi.hoisted(() => {
   // An interactive transaction runs its callback with a client; here, the same mocks.
   // inTx lets tests check which writes happened inside it.
   const tx = { inTx: false }
-  const $transaction = vi.fn(async (fn: (client: typeof models) => Promise<unknown>) => {
+  // The row claim at the start of settlement (SELECT ... FOR UPDATE SKIP LOCKED)
+  const $queryRaw = vi.fn()
+  const $transaction = vi.fn(async (fn: (client: typeof models & { $queryRaw: typeof $queryRaw }) => Promise<unknown>) => {
     tx.inTx = true
     try {
-      return await fn(models)
+      return await fn({ ...models, $queryRaw })
     } finally {
       tx.inTx = false
     }
   })
-  return { ...models, $transaction, tx }
+  return { ...models, $transaction, $queryRaw, tx }
 })
 const trigger = vi.hoisted(() => vi.fn())
 const session = vi.hoisted(() => ({ current: { user: { email: "host@example.com" } } as unknown }))
@@ -67,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   for (const [name, model] of Object.entries(db)) {
     if (name === "$transaction" || name === "tx") continue
+    if (name === "$queryRaw") { db.$queryRaw.mockReset(); continue }
     for (const fn of Object.values(model)) (fn as ReturnType<typeof vi.fn>).mockReset()
   }
   signInAs(SAM)
@@ -246,6 +249,7 @@ describe("completing a Race", () => {
       .mockResolvedValueOnce({ gameId: "g1" })
       .mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 120_000), horses: simulation })
       .mockResolvedValueOnce(settledRace(over, gameOver))
+    db.$queryRaw.mockResolvedValue([{ id: "r1" }])
     db.race.updateMany.mockResolvedValue({ count: 1 })
     db.game.updateMany.mockResolvedValue({ count: 1 })
   }
@@ -279,8 +283,22 @@ describe("completing a Race", () => {
     db.race.findUnique
       .mockResolvedValueOnce({ gameId: "g1" })
       .mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 120_000), horses: simulation })
-    db.race.updateMany.mockResolvedValue({ count: 0 })
+      .mockResolvedValueOnce({ status: "COMPLETE" })
+    db.$queryRaw.mockResolvedValue([])
     expect(await actions.completeRaceAction("r1")).toBeNull()
+    expect(db.race.updateMany).not.toHaveBeenCalled()
+    expect(db.bet.update).not.toHaveBeenCalled()
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("a screen that arrives while another is settling is told to come back, not made to wait", async () => {
+    db.race.findUnique
+      .mockResolvedValueOnce({ gameId: "g1" })
+      .mockResolvedValueOnce({ status: "RACING", startedAt: new Date(Date.now() - 120_000), horses: simulation })
+      .mockResolvedValueOnce({ status: "RACING" })
+    db.$queryRaw.mockResolvedValue([])
+    // "not-yet" keeps it retrying: if the other attempt rolls back, this one finishes the job
+    expect(await actions.completeRaceAction("r1")).toBe("not-yet")
     expect(db.bet.update).not.toHaveBeenCalled()
     expect(trigger).not.toHaveBeenCalled()
   })
@@ -413,7 +431,10 @@ describe("finishing a Race by the clock (the TV, no sign-in)", () => {
   const duration = raceDurationMs(buildRacePlan(planInputFrom(simulation)))
   const racing = (msAgo: number) => ({ status: "RACING", startedAt: new Date(Date.now() - msAgo), horses: simulation })
 
-  beforeEach(() => { session.current = null })
+  beforeEach(() => {
+    session.current = null
+    db.$queryRaw.mockResolvedValue([{ id: "r1" }])
+  })
 
   it("does nothing before the Race has had time to run", async () => {
     db.race.findUnique.mockResolvedValueOnce(racing(duration - 3000))

@@ -275,8 +275,9 @@ export async function finishRaceAction(raceId: string): Promise<"done" | "not-ye
   if (!race || race.status !== "RACING") return "done"
   if (!race.startedAt) return "not-yet"
   if (Date.now() < race.startedAt.getTime() + raceLengthMs(race.horses) - FINISH_TOLERANCE_MS) return "not-yet"
-  await settleRace(raceId)
-  return "done"
+  // "busy": another screen is settling it right now. Come back shortly: if
+  // that attempt rolls back, this caller is the one who finishes it.
+  return (await settleRace(raceId)) === "busy" ? "not-yet" : "done"
 }
 
 // Settlement makes a few dozen small writes over Neon's WebSocket; Prisma's
@@ -286,10 +287,16 @@ const SETTLE_TX = { maxWait: 10_000, timeout: 20_000 }
 // Pay out a Race exactly once, apply Bailouts, end the Game after the last
 // Race, and tell every screen. Every write happens in one transaction: if any
 // of them fails, none of them stick and the Race stays RACING, so the next
-// screen to finish simply tries again. The status update is the lock: a second
-// caller waits on that row, then finds it COMPLETE and does nothing.
-async function settleRace(raceId: string) {
+// screen to finish simply tries again. A lock on the Race row decides who
+// settles. A second caller doesn't wait for it (that would hold a pooled
+// connection per phone): SKIP LOCKED hands it nothing straight away, and it
+// reports "busy".
+async function settleRace(raceId: string): Promise<"settled" | "busy" | "already"> {
   const result = await prisma.$transaction(async (tx) => {
+    const claimed = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM "Race" WHERE id = ${raceId} AND status = 'RACING' FOR UPDATE SKIP LOCKED`
+    if (claimed.length === 0) return null
+
     const updated = await tx.race.updateMany({
       where: { id: raceId, status: "RACING" },
       data: { status: "COMPLETE", completedAt: new Date() },
@@ -350,8 +357,15 @@ async function settleRace(raceId: string) {
     }
   }, SETTLE_TX)
 
+  if (!result) {
+    // Nothing claimed: either it's settled already, or someone holds the lock
+    const now = await prisma.race.findUnique({ where: { id: raceId }, select: { status: true } })
+    return now?.status === "RACING" ? "busy" : "already"
+  }
+
   // Only after the commit: screens must never hear about a payout that rolled back
-  if (result) await pusher.trigger(channel(result.code), "race-completed", result.payload)
+  await pusher.trigger(channel(result.code), "race-completed", result.payload)
+  return "settled"
 }
 
 // Returns the Game, or an error message for the Host to see
