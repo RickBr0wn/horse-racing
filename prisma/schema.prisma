@@ -29,6 +29,23 @@ model Game {
   createdAt      DateTime     @default(now())
   players        GamePlayer[]
   races          Race[]
+  stable         StableHorse[]
+}
+
+// A horse in a Game's Stable. ability and consistency are hidden stats: they
+// are never sent to a client (see src/lib/race/stable.ts).
+model StableHorse {
+  id             String @id @default(cuid())
+  gameId         String
+  game           Game   @relation(fields: [gameId], references: [id])
+  name           String
+  runningStyle   String
+  stamina        String
+  preferredGoing String
+  ability        Float
+  consistency    Float
+
+  @@unique([gameId, name])
 }
 
 model GamePlayer {

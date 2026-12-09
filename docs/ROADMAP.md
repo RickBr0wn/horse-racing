@@ -8,11 +8,11 @@ Sizes: **S** = one evening, **M** = a few sessions, **L** = a week or more. Each
 | # | Milestone | Size | Depends on | Status |
 |---|---|---|---|---|
 | 0 | Race engine v2 (scripts, chase cam, slow-mo) | L | | ✅ Done (#4 prototype, #5) |
-| 1 | Make the core loop solid | M | | 🟡 In review (#7) |
-| 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | 🟡 In review (#8) |
+| 1 | Make the core loop solid | M | | ✅ Done (#7) |
+| 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | ✅ Done (#8) |
 | 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ Next: needs Rick |
-| 4 | Design the Stable and stats (decide, then simulate) | M | 3 | ⬜ |
-| 5 | Build the Stable and stats engine | L | 4 | ⬜ |
+| 4 | Design the Stable and stats (decide, then simulate) | M | 3 | ✅ Done ahead of the playtest, retune after (#9, #10) |
+| 5 | Build the Stable and stats engine | L | 4 | 🟡 In review (#10) |
 | 6 | Betting card deck: prototype, then build | M | 5 | ⬜ |
 | 7 | Character art | L | style guide, runs in parallel | ⬜ |
 | 8 | Shared-screen polish and playtest #2 | M | 5, 6, 7 | ⬜ |
@@ -51,23 +51,23 @@ The rest of Phase 1 from PLAN.md.
 ## 4. Design the Stable and stats (M)
 Decide before building. This changes the domain model, so the decisions go into CONTEXT.md and a new ADR.
 
-- [ ] **Stable:** a recurring set of about 16 to 20 characters per Game; each horse runs several times a night, so form builds up. (Permanent cast across Games stays in the backlog.)
-- [ ] **Stats in plain words:** running style (front-runner, closer, mid-pack), stamina, preferred going, consistency.
-- [ ] **Race conditions:** the going (firm to heavy) and maybe distance, set per Race.
-- [ ] **Odds with blind spots:** the bookie prices from the same information but misses some things, so reading the card can find value.
-- [ ] **Skill against luck:** reading the card gives a noticeable edge, never a guarantee. Upsets keep happening.
-- [ ] **Logic prototype:** simulate thousands of races to tune the numbers until the above holds.
-- [ ] Update CONTEXT.md (Field, new terms: Stable, Going, Running Style, Form), and write an ADR.
+- [x] **Stable:** a recurring set of about 16 to 20 characters per Game; each horse runs several times a night, so form builds up. (Permanent cast across Games stays in the backlog.)
+- [x] **Stats in plain words:** running style (front-runner, closer, mid-pack), stamina, preferred going, consistency.
+- [x] **Race conditions:** the going (firm to heavy) and maybe distance, set per Race.
+- [x] **Odds with blind spots:** the bookie prices from the same information but misses some things, so reading the card can find value.
+- [x] **Skill against luck:** reading the card gives a noticeable edge, never a guarantee. Upsets keep happening.
+- [x] **Logic prototype:** simulate thousands of races to tune the numbers until the above holds.
+- [x] Update CONTEXT.md (Field, new terms: Stable, Going, Running Style, Form), and write an ADR.
 
 **Done when:** the numbers are tuned in simulation and the domain docs are updated.
 
 ## 5. Build the Stable and stats engine (L)
-- [ ] Horse model and database migration (Stable per Game).
-- [ ] Stats and conditions drive the finish order.
-- [ ] Odds priced from the stats, blind spots included.
-- [ ] **Scripts match running style:** closers get comeback scripts, front-runners with poor stamina get "leader fades". The card and the race tell the same story.
-- [ ] Form tracked across the night.
-- [ ] Tests covering the targets from milestone 4.
+- [x] Horse model and database migration (Stable per Game).
+- [x] Stats and conditions drive the finish order.
+- [x] Odds priced from the stats, blind spots included.
+- [x] **Scripts match running style:** closers get comeback scripts, front-runners with poor stamina get "leader fades". The card and the race tell the same story.
+- [x] Form tracked across the night.
+- [x] Tests covering the targets from milestone 4.
 
 ## 6. Betting card deck (M)
 - [ ] UI prototype with 2 or 3 versions to try on a phone: (A) swipe right to shortlist, then compare the shortlist; (B) plain list, tap a horse for its card; (C) sideways carousel with the odds always visible.

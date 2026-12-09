@@ -4,18 +4,23 @@ import { useState } from "react"
 import { placeBetAction, passBetAction, changeBetAction, cancelBetAction } from "../../actions"
 import { formatMoney } from "@/lib/format"
 import { MIN_STAKE, type PublicHorse } from "@/lib/race/settlement"
+import { conditionsLine, describeHorse, type Fit } from "@/lib/race/card"
+import type { Conditions } from "@/lib/race/stable"
+
+const FIT_CLASS: Record<Fit, string> = { suits: "text-emerald-300", neutral: "text-white/50", against: "text-rose-300/80" }
 
 export type MyBet = { horseId: string; stake: number; passed: boolean }
 
 type Props = {
   raceId: string
   horses: PublicHorse[]
+  conditions?: Conditions | null
   playerBalance: number
   myBet: MyBet | null
   onMyBetChange: (bet: MyBet | null) => void
 }
 
-export default function BettingPanel({ raceId, horses, playerBalance, myBet, onMyBetChange }: Props) {
+export default function BettingPanel({ raceId, horses, conditions, playerBalance, myBet, onMyBetChange }: Props) {
   const [editing, setEditing] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [stakeInput, setStakeInput] = useState("10")
@@ -89,8 +94,15 @@ export default function BettingPanel({ raceId, horses, playerBalance, myBet, onM
 
   return (
     <div className="space-y-4">
+      {conditions && (
+        <p className="text-center text-sm text-emerald-200">
+          Today: <span className="font-semibold text-white">{conditionsLine(conditions)}</span>
+        </p>
+      )}
       <div className="space-y-2">
-        {horses.map((horse) => (
+        {horses.map((horse) => {
+          const card = describeHorse(horse, conditions)
+          return (
           <button
             key={horse.id}
             onClick={() => setSelectedId(horse.id)}
@@ -102,11 +114,30 @@ export default function BettingPanel({ raceId, horses, playerBalance, myBet, onM
             }`}
           >
             <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: horse.colour }} />
-            <span className="text-white font-medium flex-1">{horse.name}</span>
+            <span className="flex-1 min-w-0">
+              <span className="text-white font-medium block">{horse.name}</span>
+              {card && (
+                <>
+                  <span className="block text-xs leading-snug mt-0.5 text-white/60">
+                    {card.style} · <span className={FIT_CLASS[card.distanceFit]}>{card.stamina}</span>
+                  </span>
+                  <span className="block text-xs leading-snug text-white/60">
+                    <span className={FIT_CLASS[card.goingFit]}>{card.likes}</span> ·{" "}
+                    {card.form === "First run" ? card.form : <>Form <span className="text-white/80 tabular-nums">{card.form}</span></>}
+                  </span>
+                </>
+              )}
+            </span>
             <span className="text-amber-400 font-bold text-sm tabular-nums">{horse.odds}</span>
           </button>
-        ))}
+          )
+        })}
       </div>
+      {conditions && (
+        <p className="text-xs text-white/40 text-center">
+          <span className="text-emerald-300">Green</span> suits today,{" "}<span className="text-rose-300/80">red</span>{" "}doesn&apos;t.
+        </p>
+      )}
 
       <div className="bg-white/10 rounded-2xl p-4 space-y-3">
         <div>
