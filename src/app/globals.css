@@ -45,13 +45,15 @@ body {
     from { transform: translateY(0) rotate(0deg); }
     to { transform: translateY(110vh) rotate(720deg); }
   }
-  /* Welcome screen: the cast gallops across the turf, each with a little bob */
-  --animate-gallop-across: gallop-across 11s linear infinite;
-  @keyframes gallop-across {
-    from { left: -40%; }
-    to { left: 110%; }
+  /* Welcome screen: the cast gallops in once, from fully off-screen left, and
+     pulls up at its place in the line-up (--still). One entrance, over within
+     five seconds, so nothing moves forever beside the buttons (WCAG 2.2.2). */
+  --animate-gallop-in: gallop-in 2.6s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  @keyframes gallop-in {
+    from { left: 0; transform: translateX(-100%); }
+    to { left: var(--still); transform: none; }
   }
-  --animate-gallop-bob: gallop-bob 0.32s ease-in-out infinite alternate;
+  --animate-gallop-bob: gallop-bob 0.32s ease-in-out 8 alternate;
   @keyframes gallop-bob {
     from { transform: translateY(0) rotate(-2deg); }
     to { transform: translateY(-8%) rotate(2deg); }

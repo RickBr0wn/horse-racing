@@ -1,16 +1,18 @@
 /* eslint-disable @next/next/no-img-element -- pre-sized WebP from `pnpm art` */
 import { CAST, artFor, hasArt } from "@/lib/race/cast"
 
-// The welcome screen's one big moment: members of the cast galloping across a
-// strip of turf under the bunting. With reduced motion they stand in a line-up.
+// The welcome screen's one big moment: members of the cast gallop in across a
+// strip of turf under the bunting and pull up in a line-up. It plays once on
+// load; with reduced motion they're simply standing in the line-up.
 const LINE_UP = ["Copper Kettle", "Lady Fortune", "Mince Pie Runner", "Midnight Thunder"]
-// Lane (distance from the bottom, as a share of the strip), size, and timing
+// Lane (distance from the bottom, as a share of the strip), size, entrance
+// stagger, and where each one pulls up
 // Far lanes sit higher and smaller, near lanes lower and bigger, all on the turf
 const LANES = [
   { bottom: "40%", width: "38%", delay: "0s", still: "2%", near: false },
-  { bottom: "6%", width: "48%", delay: "-2.8s", still: "24%", near: true },
-  { bottom: "36%", width: "36%", delay: "-5.6s", still: "52%", near: false },
-  { bottom: "2%", width: "46%", delay: "-8.3s", still: "58%", near: true },
+  { bottom: "6%", width: "48%", delay: "0.25s", still: "24%", near: true },
+  { bottom: "36%", width: "36%", delay: "0.5s", still: "52%", near: false },
+  { bottom: "2%", width: "46%", delay: "0.75s", still: "58%", near: true },
 ]
 const BUNTING = ["#fbbf24", "#f43f5e", "#38bdf8", "#a3e635", "#f5f5f4"]
 
@@ -39,8 +41,8 @@ export default function GallopStrip() {
         return (
           <div
             key={name}
-            className="absolute animate-gallop-across motion-reduce:animate-none"
-            style={{ bottom: lane.bottom, width: lane.width, maxWidth: lane.near ? 300 : 230, left: lane.still, animationDelay: lane.delay, zIndex: lane.near ? 2 : 1 }}
+            className="absolute animate-gallop-in motion-reduce:animate-none"
+            style={{ bottom: lane.bottom, width: lane.width, maxWidth: lane.near ? 300 : 230, left: lane.still, "--still": lane.still, animationDelay: lane.delay, zIndex: lane.near ? 2 : 1 } as React.CSSProperties}
           >
             <img
               src={art.run}
@@ -48,7 +50,7 @@ export default function GallopStrip() {
               width={640}
               height={512}
               className="w-full h-auto drop-shadow-[0_6px_0_rgba(0,0,0,0.25)] animate-gallop-bob motion-reduce:animate-none"
-              style={{ animationDelay: `${-i * 0.11}s` }}
+              style={{ animationDelay: lane.delay }}
             />
           </div>
         )
