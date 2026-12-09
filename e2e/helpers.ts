@@ -59,9 +59,13 @@ export async function openBetting(host: Page, ...players: Page[]) {
   for (const p of [host, ...players]) await expect(p.getByRole("button", { name: "Pass" })).toBeVisible({ timeout: 15_000 })
 }
 
+// A horse's button in the betting list: its name ends with the odds as a screen
+// reader says them ("8 to 1", "evens")
+export const HORSE_ROW = / (\d+ to \d+|evens)$/
+
 // Back a horse by its position in the list (0 = first), each-way
 export async function placeBet(player: Page, index: number, pounds: number) {
-  await player.getByRole("button", { name: / \d+\/\d+$/ }).nth(index).click()
+  await player.getByRole("button", { name: HORSE_ROW }).nth(index).click()
   await player.getByRole("spinbutton").fill(String(pounds))
   await player.getByRole("button", { name: "Place Bet" }).click()
 }
@@ -81,14 +85,13 @@ export async function balanceOf(player: Page): Promise<number> {
   return Number(text!.replace(/[^\d.]/g, ""))
 }
 
-// Position in the list of the horse with the longest odds (least likely to place).
-// Reads each row's odds element: the button's whole text runs the form straight
-// into the odds ("Form 3-1-25/1"), which would misread 5/1 as 25/1.
+// Position in the list of the horse with the longest odds (least likely to place),
+// read from each row's data-odds ("25/1")
 export async function longestOddsIndex(player: Page): Promise<number> {
-  const rows = player.getByRole("button", { name: / \d+\/\d+$/ })
+  const rows = player.getByRole("button", { name: HORSE_ROW })
   const odds: number[] = []
   for (const row of await rows.all()) {
-    const [a, b] = (await row.locator("span.tabular-nums").last().textContent())!.trim().split("/").map(Number)
+    const [a, b] = (await row.locator("[data-odds]").getAttribute("data-odds"))!.split("/").map(Number)
     odds.push(a / b)
   }
   return odds.indexOf(Math.max(...odds))

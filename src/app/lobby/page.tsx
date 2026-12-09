@@ -45,7 +45,7 @@ export default async function LobbyPage() {
           }}
           className="mt-8 text-center"
         >
-          <button type="submit" className="text-emerald-500 hover:text-emerald-400 text-sm transition-colors cursor-pointer">
+          <button type="submit" className="min-h-11 px-4 text-emerald-400 hover:text-emerald-300 text-sm transition-colors cursor-pointer">
             Sign out
           </button>
         </form>

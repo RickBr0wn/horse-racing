@@ -38,9 +38,9 @@ export default function NewGamePage() {
                 max={20}
                 defaultValue={6}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                className="w-full min-h-11 px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
               />
-              <p className="mt-1 text-xs text-gray-400">Between 1 and 20</p>
+              <p className="mt-1 text-xs text-gray-600">Between 1 and 20</p>
             </div>
 
             <div>
@@ -55,31 +55,31 @@ export default function NewGamePage() {
                 max={10000}
                 defaultValue={1000}
                 required
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                className="w-full min-h-11 px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
               />
-              <p className="mt-1 text-xs text-gray-400">Each player starts with this amount</p>
+              <p className="mt-1 text-xs text-gray-600">Each player starts with this amount</p>
             </div>
 
-            <div className="flex items-center gap-3">
+            {/* The whole row is the tap target, not just the small box */}
+            <label htmlFor="bailoutEnabled" className="flex items-center gap-3 min-h-11 cursor-pointer">
               <input
                 id="bailoutEnabled"
                 name="bailoutEnabled"
                 type="checkbox"
                 defaultChecked
-                className="w-4 h-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                aria-describedby="bailoutHint"
+                className="w-5 h-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
               />
-              <div>
-                <label htmlFor="bailoutEnabled" className="text-sm font-medium text-gray-700">
-                  Enable bailout
-                </label>
-                <p className="text-xs text-gray-400">Players who go bust get £50 to continue</p>
-              </div>
-            </div>
+              <span>
+                <span className="block text-sm font-medium text-gray-700">Enable bailout</span>
+                <span id="bailoutHint" className="block text-xs text-gray-600">Players who go bust get £50 to continue</span>
+              </span>
+            </label>
 
             <button
               type="submit"
               disabled={isPending}
-              className="w-full py-2.5 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-emerald-950 text-sm font-bold rounded-lg transition-colors cursor-pointer"
+              className="w-full min-h-11 py-2.5 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-emerald-950 text-sm font-bold rounded-lg transition-colors cursor-pointer"
             >
               {isPending ? "Creating..." : "Create Game"}
             </button>

@@ -167,12 +167,12 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
             <ul className="space-y-[1vh]">
               {players.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 text-[clamp(1rem,1.6vw,2rem)]">
-                  <span className={bettedIds.has(p.id) ? "text-emerald-400" : "text-white/30"}>{bettedIds.has(p.id) ? "✓" : "…"}</span>
+                  <span className={bettedIds.has(p.id) ? "text-emerald-400" : "text-white/70"}>{bettedIds.has(p.id) ? "✓" : "…"}</span>
                   <span className={bettedIds.has(p.id) ? "font-bold" : "text-white/60"}>{p.name}</span>
                 </li>
               ))}
             </ul>
-            <p className="text-white/50 text-[clamp(0.9rem,1.2vw,1.4rem)]">{bettedIds.size} of {players.length} in</p>
+            <p className="text-white/70 text-[clamp(0.9rem,1.2vw,1.4rem)]">{bettedIds.size} of {players.length} in</p>
           </aside>
         </div>
       )}
@@ -187,7 +187,7 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
                 <div key={b.gamePlayerId} className="flex items-center gap-4">
                   <span className="font-bold">{b.playerName}</span>
                   {b.passed || !horse ? (
-                    <span className="text-white/40">is sitting this one out</span>
+                    <span className="text-white/70">is sitting this one out</span>
                   ) : (
                     <>
                       <HorsePortrait name={horse.name} colour={horse.colour} size={56} />
@@ -213,7 +213,7 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
             {result.finishOrderHorses.map((h) => (
               <div
                 key={h.horseId}
-                className={`flex items-center gap-4 ${h.position <= 3 ? "" : "opacity-50"}`}
+                className={`flex items-center gap-4 ${h.position <= 3 ? "" : "text-white/80"}`}
                 style={{ fontSize: h.position === 1 ? "clamp(1.4rem, 2.6vw, 3.4rem)" : "clamp(1rem, 1.6vw, 2rem)" }}
               >
                 <span className={`w-[3ch] font-black ${h.position <= 3 ? "text-amber-300" : ""}`}>{ORDINAL[h.position]}</span>
@@ -229,8 +229,8 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
                 const net = r.passed ? 0 : r.winPayout + r.placePayout - r.stake
                 return (
                   <div key={r.gamePlayerId} className="flex items-center justify-between text-[clamp(1rem,1.6vw,2rem)]">
-                    <span>{r.playerName}{!r.passed && <span className="text-white/50"> on {r.horseName}</span>}</span>
-                    <span className={`font-black tabular-nums ${net > 0 ? "text-emerald-400" : net < 0 ? "text-rose-400" : "text-white/40"}`}>
+                    <span>{r.playerName}{!r.passed && <span className="text-white/70"> on {r.horseName}</span>}</span>
+                    <span className={`font-black tabular-nums ${net > 0 ? "text-emerald-400" : net < 0 ? "text-rose-400" : "text-white/70"}`}>
                       {r.passed ? "passed" : `${net > 0 ? "+" : ""}${formatMoney(net)}`}
                     </span>
                   </div>
@@ -267,7 +267,7 @@ function Leaderboard({ players, startingMoney, change }: { players: Player[]; st
       <h2 className="text-emerald-300 font-bold text-[clamp(1.2rem,2vw,2.6rem)]">🏆 Leaderboard</h2>
       {players.map((p, i) => (
         <div key={p.id} className="flex items-center gap-4 text-[clamp(1rem,1.8vw,2.2rem)]">
-          <span className="w-[2ch] text-white/50 font-bold">{i + 1}.</span>
+          <span className="w-[2ch] text-white/70 font-bold">{i + 1}.</span>
           <span className="flex-1 font-semibold">{p.name}</span>
           {change?.[p.id] ? (
             <span className={`text-[0.7em] tabular-nums ${change[p.id] > 0 ? "text-emerald-400" : "text-rose-400"}`}>

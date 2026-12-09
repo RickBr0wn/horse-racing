@@ -51,3 +51,11 @@ body {
     to { transform: scale(1.04); opacity: 1; }
   }
 }
+
+/* One clear focus ring for keyboard users on every control, in the gold that
+   reads on both the dark green and the white pages. Elements that draw their
+   own focus style (focus:outline-none plus a ring) keep it. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid #fbbf24;
+  outline-offset: 2px;
+}

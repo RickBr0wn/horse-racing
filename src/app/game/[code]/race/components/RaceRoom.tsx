@@ -243,13 +243,13 @@ export default function RaceRoom({
           <span className="text-emerald-400 text-sm">{raceLabel}</span>
           <div className="flex items-center gap-3">
             {isHost && (
-              <a href={`/game/${game.code}/tv`} target="_blank" rel="noopener" className="text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-full px-3 py-1">
+              <a href={`/game/${game.code}/tv`} target="_blank" rel="noopener" className="inline-flex items-center min-h-11 text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-full px-4">
                 📺 TV
               </a>
             )}
             <button
               onClick={() => setShowLeaderboard(true)}
-              className="text-xs font-semibold text-emerald-950 bg-amber-400 hover:bg-amber-300 rounded-full px-3 py-1"
+              className="min-h-11 text-xs font-semibold text-emerald-950 bg-amber-400 hover:bg-amber-300 rounded-full px-4"
             >
               🏆 Leaderboard
             </button>
@@ -309,7 +309,7 @@ export default function RaceRoom({
                 <button
                   onClick={handleCloseBetting}
                   disabled={closingBetting}
-                  className="px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
+                  className="min-h-11 px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
                 >
                   {closingBetting ? "Closing..." : "Close Betting"}
                 </button>
@@ -349,7 +349,7 @@ export default function RaceRoom({
                   </div>
                   <span className="text-white text-sm font-medium flex-1">{s.playerName}</span>
                   {s.passed ? (
-                    <span className="text-white/40 text-sm">Passed</span>
+                    <span className="text-white/70 text-sm">Passed</span>
                   ) : (
                     <span className="text-right text-sm flex items-center gap-2">
                       <HorsePortrait name={s.horseName} colour={race.horses.find((h) => h.id === s.horseId)?.colour ?? "#64748b"} size={28} />
@@ -385,7 +385,7 @@ export default function RaceRoom({
           <>
             <div>
               <h2 className="text-white font-bold text-lg">{raceLabel}</h2>
-              <p className="text-amber-400 text-xs font-medium uppercase tracking-wide animate-pulse">
+              <p className="text-amber-400 text-xs font-medium uppercase tracking-wide">
                 Racing!
               </p>
             </div>
@@ -415,7 +415,7 @@ export default function RaceRoom({
               return (
                 <div className="bg-white/10 rounded-2xl px-4 py-3 flex items-center gap-3">
                   {myBet.passed ? (
-                    <p className="text-white/50 text-sm">You passed this race</p>
+                    <p className="text-white/70 text-sm">You passed this race</p>
                   ) : (
                     <>
                       {horseColour && <HorsePortrait name={myBet.horseName} colour={horseColour} size={36} />}

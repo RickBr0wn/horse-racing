@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import {
-  balanceOf, createGame, joinGame, longestOddsIndex, newPlayer, openBetting, pass, placeBet, startGame, startRace,
+  HORSE_ROW, balanceOf, createGame, joinGame, longestOddsIndex, newPlayer, openBetting, pass, placeBet, startGame, startRace,
 } from "./helpers"
 
 // A whole Race Night, start to finish: a Host and three Players on their own
@@ -45,7 +45,7 @@ test("a full night: four Races, a Bet change, a refresh mid-Race, a Bailout, the
       await placeBet(sam, 0, 20)
       await expect(sam.getByText(/£20 each-way on/)).toBeVisible({ timeout: 15_000 })
       await sam.getByRole("button", { name: "Change" }).click()
-      await sam.getByRole("button", { name: / \d+\/\d+$/ }).nth(1).click()
+      await sam.getByRole("button", { name: HORSE_ROW }).nth(1).click()
       await sam.getByRole("spinbutton").fill("30")
       await sam.getByRole("button", { name: "Save changes" }).click()
       await expect(sam.getByText(/£30 each-way on/)).toBeVisible({ timeout: 15_000 })

@@ -72,11 +72,11 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
     <main className="min-h-screen bg-emerald-950 px-4 py-10">
       <div className="max-w-md mx-auto space-y-6">
         <div className="flex justify-between items-center">
-          <Link href="/lobby" className="text-emerald-400 hover:text-emerald-300 text-sm transition-colors">
+          <Link href="/lobby" className="inline-flex items-center min-h-11 text-emerald-400 hover:text-emerald-300 text-sm transition-colors">
             ← Lobby
           </Link>
           <form action={signOutAction}>
-            <button type="submit" className="text-emerald-500 hover:text-emerald-400 text-sm transition-colors">
+            <button type="submit" className="min-h-11 px-2 text-emerald-400 hover:text-emerald-300 text-sm transition-colors">
               Sign out
             </button>
           </form>
@@ -95,7 +95,7 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
           </div>
           <button
             onClick={copyCode}
-            className="px-4 py-1.5 bg-white/20 hover:bg-white/30 text-white text-sm rounded-lg transition-colors"
+            className="min-h-11 px-5 bg-white/20 hover:bg-white/30 text-white text-sm rounded-lg transition-colors"
           >
             {copied ? "Copied!" : "Copy code"}
           </button>

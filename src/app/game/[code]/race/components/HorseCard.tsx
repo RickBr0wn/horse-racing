@@ -3,12 +3,14 @@
 // horse is, the back is how today suits them. Rendered inside BettingPanel,
 // a client component, so it runs on the client without its own directive.
 /* eslint-disable @next/next/no-img-element -- pre-sized WebP from `pnpm art` */
-import { useEffect, useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import { artFor, castMember } from "@/lib/race/cast"
 import { STYLE_ICON, conditionsLine, describeHorse, tipFor, type Fit } from "@/lib/race/card"
 import type { PublicHorse } from "@/lib/race/settlement"
 import type { Conditions } from "@/lib/race/stable"
 import { useReducedMotion } from "@/lib/hooks/useReducedMotion"
+import Odds from "./Odds"
+import { useDialog } from "@/lib/hooks/useDialog"
 
 const FIT_TEXT: Record<Fit, string> = { suits: "text-emerald-700", neutral: "text-stone-600", against: "text-rose-700" }
 const FIT_WORD: Record<Fit, string> = { suits: "suits today", neutral: "", against: "not today" }
@@ -25,19 +27,7 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
   const [flipped, setFlipped] = useState(false)
   const still = useReducedMotion()
   const titleId = useId()
-  const closeRef = useRef<HTMLButtonElement>(null)
-
-  // A dialog: focus starts inside it and Escape closes it
-  // Read onClose through a ref: the parent passes a new arrow every render,
-  // and re-running this effect would yank focus back to Close each time.
-  const onCloseRef = useRef(onClose)
-  useEffect(() => { onCloseRef.current = onClose })
-  useEffect(() => {
-    closeRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current()
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
+  const closeRef = useDialog(onClose)
 
   const card = describeHorse(horse, conditions)
   const art = artFor(horse.name)
@@ -54,23 +44,25 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
         className="w-full max-w-md mx-auto p-4 pb-6 space-y-3"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          type="button"
-          className="relative block w-full h-[min(540px,calc(100dvh-7rem))] text-left"
+        {/* Tapping anywhere on the card flips it; the button at the bottom of
+            each face is the same action for keyboards and screen readers, so
+            the card's own words stay readable rather than hidden in a label. */}
+        <div
+          className="relative block w-full h-[min(540px,calc(100dvh-7rem))] text-left cursor-pointer"
           style={{ perspective: 1200 }}
           onClick={() => setFlipped((f) => !f)}
-          aria-label={flipped ? `Show ${horse.name}'s card front` : `Show ${horse.name}'s stats`}
         >
           <span
             className={`relative block w-full h-full ${still ? "" : "transition-transform duration-500"}`}
             style={{ transformStyle: "preserve-3d", transform: flipped ? "rotateY(180deg)" : "none" }}
           >
             {/* Front: who the horse is */}
-            <span className={face} style={hidden} aria-hidden={flipped}>
+            <span className={face} style={hidden} inert={flipped}>
               <span className="flex items-start justify-between">
-                <span className="text-sm font-bold tracking-widest text-stone-500">No. {number}</span>
-                <span className="rounded-full bg-amber-400 px-4 py-1 text-2xl font-black tabular-nums" aria-label={`Odds ${horse.odds}`}>
-                  {horse.odds}
+                <span className="text-sm font-bold tracking-widest text-stone-600">No. {number}</span>
+                <span className="rounded-full bg-amber-400 px-4 py-1 text-2xl font-black tabular-nums">
+                  <span className="sr-only">Odds </span>
+                  <Odds value={horse.odds} />
                 </span>
               </span>
               <span className="flex-1 min-h-0 flex items-center justify-center my-2">
@@ -93,11 +85,14 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
                 </span>
               )}
               {joke && <span className="block mt-3 text-xl leading-snug italic text-stone-700">&ldquo;{joke}&rdquo;</span>}
-              <span className="block mt-auto pt-3 text-center text-base text-stone-500">Tap the card to see the stats</span>
+              <button type="button" className="block mx-auto mt-auto min-h-11 px-4 text-center text-base text-stone-600 underline underline-offset-4">
+                <span className="sr-only">Show {horse.name}&apos;s stats</span>
+                <span aria-hidden>Tap the card to see the stats</span>
+              </button>
             </span>
 
             {/* Back: the stats against today */}
-            <span className={face} style={{ ...hidden, transform: "rotateY(180deg)" }} aria-hidden={!flipped}>
+            <span className={face} style={{ ...hidden, transform: "rotateY(180deg)" }} inert={!flipped}>
               <span className="block text-3xl font-black leading-tight">{horse.name}</span>
               {conditions && <span className="block mt-1 text-lg text-stone-600">Today: {conditionsLine(conditions)}</span>}
               {card ? (
@@ -116,17 +111,20 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
               ) : (
                 <span className="block mt-4 text-lg text-stone-600">No stats for this one.</span>
               )}
-              <span className="block mt-3 text-center text-base text-stone-500">Tap to flip back</span>
+              <button type="button" className="block mx-auto mt-3 min-h-11 px-4 text-center text-base text-stone-600 underline underline-offset-4">
+                <span className="sr-only">Show {horse.name}&apos;s card front</span>
+                <span aria-hidden>Tap to flip back</span>
+              </button>
             </span>
           </span>
-        </button>
+        </div>
 
         <div className="flex gap-2">
           <button ref={closeRef} type="button" onClick={onClose} className="rounded-xl bg-white/15 px-5 py-3 min-h-12 text-lg text-white">
             Close
           </button>
           <button type="button" onClick={onBack} className="flex-1 rounded-xl bg-amber-400 py-3 min-h-12 text-lg font-bold text-stone-900">
-            Back {horse.name} at {horse.odds}
+            Back {horse.name} at <Odds value={horse.odds} />
           </button>
         </div>
       </div>
@@ -137,7 +135,7 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
 function Stat({ label, value, fit }: { label: string; value: React.ReactNode; fit?: Fit }) {
   return (
     <span className="block">
-      <span className="block text-stone-500 text-sm uppercase tracking-wide">{label}</span>
+      <span className="block text-stone-600 text-sm uppercase tracking-wide">{label}</span>
       <span className={`block text-2xl font-bold leading-tight ${fit ? FIT_TEXT[fit] : ""}`}>
         {value}
         {fit && FIT_WORD[fit] && <span className="ml-2 text-base font-medium">({FIT_WORD[fit]})</span>}
