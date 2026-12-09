@@ -37,6 +37,7 @@ _(newest last)_
 - 2026-12-09, #12: CI workflow, coverage, server action tests, Playwright setup.
 - 2026-12-09, #13: art pipeline (`pnpm art`) and approved horses 1 to 12.
 - 2026-12-09, #14: fixed cast of 20 characters (ADR 0003).
+- 2026-12-09, #15: character art in the race and on the betting screens.
 
 ---
 
