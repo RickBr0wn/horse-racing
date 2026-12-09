@@ -13,7 +13,7 @@ const CONTENDER_ODDS: [string, number][] = [
 ]
 const OUTSIDER_ODDS: [string, number][] = [
   ["10/1", 11], ["12/1", 13], ["14/1", 15], ["16/1", 17],
-  ["20/1", 21], ["25/1", 26], ["33/1", 34],
+  ["20/1", 21], ["25/1", 26],
 ]
 
 function pick<T>(arr: T[]): T {

@@ -73,4 +73,4 @@ Shows all Players ranked by current Balance. Displayed automatically after every
 A horizontal track with 8 lanes, horses moving left to right, finishing at a line on the right. Each horse is colour-coded with a name label. Runs alongside a live Commentary Feed of generated text (e.g. "Thunder Bolt takes the lead... Lucky Star making a move on the outside"). Commentary is generated from the known outcome and timed to match the animation. The winner makes a visible surge in the final stretch for drama.
 
 ## Bailout
-A small automatic top-up given to a Player whose Balance reaches £0, so they can continue participating. Amount: £50. Enabled by default. The Host can toggle it off when creating the Game.
+A small automatic top-up given after a Race to any Player whose Balance is below the minimum Stake (£10), so they can keep betting. Amount: £50. Enabled by default. The Host can toggle it off when creating the Game.

@@ -54,6 +54,8 @@ model Race {
   startedAt   DateTime?
   completedAt DateTime?
   bets        Bet[]
+
+  @@unique([gameId, raceNumber])
 }
 
 model Bet {
@@ -70,6 +72,8 @@ model Bet {
   settled      Boolean    @default(false)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+
+  @@unique([raceId, gamePlayerId])
 }
 
 enum GameStatus {
