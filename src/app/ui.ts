@@ -21,7 +21,7 @@ export const ui = {
     "min-h-11 px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors cursor-pointer",
   label: "block text-sm font-medium text-emerald-200 mb-1.5",
   input:
-    "w-full min-h-11 px-3 py-2 bg-white/10 border border-white/20 rounded-xl text-white placeholder:text-white/60 focus:border-amber-400",
+    "w-full min-h-11 px-3 py-2 bg-white/10 border border-white/20 rounded-xl text-white placeholder:text-white/75 focus:border-amber-400",
   backLink: "inline-flex items-center min-h-11 text-emerald-400 hover:text-emerald-300 text-sm transition-colors",
   link: "text-amber-300 font-medium hover:underline",
 
