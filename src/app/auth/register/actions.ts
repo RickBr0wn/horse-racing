@@ -13,12 +13,12 @@ export async function registerAction(
   const password = formData.get("password") as string
   const confirmPassword = formData.get("confirmPassword") as string
 
-  if (!name || !email || !password) return "All fields are required."
+  if (!name || !email || !password) return "Fill in every box."
   if (password.length < 8) return "Password must be at least 8 characters."
-  if (password !== confirmPassword) return "Passwords do not match."
+  if (password !== confirmPassword) return "Those passwords don't match."
 
   const existing = await prisma.user.findUnique({ where: { email } })
-  if (existing) return "An account with this email already exists."
+  if (existing) return "There's already an account with that email."
 
   const passwordHash = await bcrypt.hash(password, 12)
   await prisma.user.create({ data: { name, email, passwordHash } })

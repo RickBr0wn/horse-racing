@@ -30,7 +30,8 @@ export async function createGame(host: Page, opts: { raceCount?: number; startin
   if (opts.raceCount) await host.getByLabel(/races/i).fill(String(opts.raceCount))
   if (opts.startingPounds) await host.getByLabel(/starting balance/i).fill(String(opts.startingPounds))
   await host.getByRole("button", { name: "Create Game" }).click()
-  await expect(host).toHaveURL(/\/game\/[A-Z0-9]{6}$/)
+  // A cold dev server compiles the Game page on first visit: allow for it
+  await expect(host).toHaveURL(/\/game\/[A-Z0-9]{6}$/, { timeout: 15_000 })
   return host.url().split("/").pop()!
 }
 

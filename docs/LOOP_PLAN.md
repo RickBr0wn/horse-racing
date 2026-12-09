@@ -44,6 +44,7 @@ _(newest last)_
 - 2026-12-09, #18: Race settlement in one transaction; concurrent callers skip the lock and retry.
 - 2026-12-09, #19: end-to-end test of a full night.
 - 2026-12-09, #21: accessibility pass (WCAG 2.2 AA audit on every screen, 44px targets, spoken odds, dialog focus).
+- 2026-12-09, #22: copy pass (error messages in the game's voice, domain terms capitalised, ellipses).
 
 ---
 
@@ -87,7 +88,7 @@ _(newest last)_
 - [x] Settle a Race in one database transaction (status, payouts, Balances), so a crash midway can't leave it half paid. Raised in #17's review. (#18)
 - [x] End-to-end smoke test of a full night (Host plus 3 Players, all Races, a Bailout, a Bet change, a refresh mid-Race, game end). (#19; the bug it found is fixed in #20, waiting on a migration)
 - [x] Accessibility pass: contrast on the dark green UI, focus states, screen-reader labels on odds and Bet buttons, tap targets at least 44px. (#21)
-- [ ] Copy pass: every screen in the game's voice, no em dashes, canonical domain terms.
+- [x] Copy pass: every screen in the game's voice, no em dashes, canonical domain terms. (#22)
 - [ ] Visual consistency pass: spacing, type scale and colours across lobby, betting, race, results, leaderboard and winner screens.
 - [ ] Sound (backlog item, optional): crowd noise building into the slow-motion finish, off by default on phones, with a mute control.
 - [ ] Final review: run `/code-review` at high effort over everything since `main`, fix what's real.

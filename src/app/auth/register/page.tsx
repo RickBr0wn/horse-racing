@@ -81,7 +81,7 @@ export default function RegisterPage() {
               disabled={isPending}
               className="w-full min-h-11 py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
             >
-              {isPending ? "Creating account..." : "Create account"}
+              {isPending ? "Creating account…" : "Create account"}
             </button>
             <p className="text-center text-sm text-gray-500">
               Already have an account?{" "}

@@ -25,7 +25,7 @@ export default async function LobbyPage() {
           >
             <span className="text-2xl mb-1">🎩</span>
             <span className="text-lg">Create a Game</span>
-            <span className="text-xs font-normal opacity-70 mt-0.5">You&apos;ll be the host</span>
+            <span className="text-xs font-normal opacity-70 mt-0.5">You&apos;ll be the Host</span>
           </Link>
 
           <Link
@@ -34,7 +34,7 @@ export default async function LobbyPage() {
           >
             <span className="text-2xl mb-1">🎟️</span>
             <span className="text-lg">Join a Game</span>
-            <span className="text-xs font-normal opacity-70 mt-0.5">Enter a code from your host</span>
+            <span className="text-xs font-normal opacity-70 mt-0.5">Enter a code from your Host</span>
           </Link>
         </div>
 

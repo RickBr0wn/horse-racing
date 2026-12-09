@@ -1,7 +1,7 @@
 # Domain Glossary
 
 ## Game
-A single multiplayer session where a group of people bet on horse races together using fake money. A Game has a host, a set of players, and runs for one or more races. Players join via a short code. Example: "Rich created a game — here's the code."
+A single multiplayer session where a group of people bet on horse races together using fake money. A Game has a host, a set of players, and runs for one or more races. Players join via a short code. Example: "Rich created a game. Here's the code."
 
 Not called: session, room, party, lobby.
 

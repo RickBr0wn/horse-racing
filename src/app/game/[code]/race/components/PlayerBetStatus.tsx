@@ -25,7 +25,7 @@ export default function PlayerBetStatus({ players, bettedPlayerIds }: Props) {
               {hasBet ? (
                 <span className="text-emerald-400 text-sm">✓</span>
               ) : (
-                <span className="text-white/70 text-sm">...</span>
+                <span className="text-white/70 text-sm">…</span>
               )}
             </li>
           )

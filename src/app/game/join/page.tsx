@@ -40,7 +40,7 @@ function JoinForm() {
         disabled={isPending}
         className="w-full min-h-11 py-2.5 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-emerald-950 text-sm font-bold rounded-lg transition-colors cursor-pointer"
       >
-        {isPending ? "Joining..." : "Join Game"}
+        {isPending ? "Joining…" : "Join Game"}
       </button>
     </form>
   )
@@ -55,7 +55,7 @@ export default function JoinGamePage() {
             ← Back
           </Link>
           <h1 className="mt-4 text-2xl font-bold text-white">Join a Game</h1>
-          <p className="mt-1 text-sm text-emerald-300">Enter the code from your host</p>
+          <p className="mt-1 text-sm text-emerald-300">Enter the code from your Host</p>
         </div>
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <Suspense>

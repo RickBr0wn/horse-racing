@@ -54,7 +54,7 @@ function LoginForm() {
         disabled={isPending}
         className="w-full min-h-11 py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
       >
-        {isPending ? "Signing in..." : "Sign in"}
+        {isPending ? "Signing in…" : "Sign in"}
       </button>
       <p className="text-center text-sm text-gray-500">
         No account?{" "}
@@ -73,7 +73,7 @@ export default function LoginPage() {
         <div className="text-center mb-8">
           <span className="text-5xl">🏇</span>
           <h1 className="mt-3 text-2xl font-bold text-white">Race Night</h1>
-          <p className="mt-1 text-sm text-emerald-300">Sign in to join the race</p>
+          <p className="mt-1 text-sm text-emerald-300">Sign in and get to the races</p>
         </div>
         <div className="bg-white rounded-2xl shadow-xl p-8">
           <Suspense>

@@ -286,13 +286,13 @@ export default function RaceRoom({
                 disabled={openingBetting}
                 className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
               >
-                {openingBetting ? "Opening..." : "Open Betting"}
+                {openingBetting ? "Opening…" : "Open Betting"}
               </button>
             </div>
           ) : (
             <div className="text-center py-8">
               <p className="text-6xl mb-4">🏇</p>
-              <p className="text-emerald-300">Waiting for the host to open betting...</p>
+              <p className="text-emerald-300">Waiting for the Host to open betting…</p>
             </div>
           )
         )}
@@ -311,7 +311,7 @@ export default function RaceRoom({
                   disabled={closingBetting}
                   className="min-h-11 px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
                 >
-                  {closingBetting ? "Closing..." : "Close Betting"}
+                  {closingBetting ? "Closing…" : "Close Betting"}
                 </button>
               )}
             </div>
@@ -341,7 +341,7 @@ export default function RaceRoom({
             </div>
 
             <div className="bg-white/10 rounded-2xl p-5 space-y-3">
-              <p className="text-emerald-300 text-sm font-medium">The field</p>
+              <p className="text-emerald-300 text-sm font-medium">The Field</p>
               {betSummaries.map((s) => (
                 <div key={s.gamePlayerId} className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-full bg-amber-400 flex items-center justify-center text-emerald-950 text-sm font-bold flex-shrink-0">
@@ -368,7 +368,7 @@ export default function RaceRoom({
                 disabled={startingRace}
                 className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
               >
-                {startingRace ? "Starting..." : "Start Race 🏇"}
+                {startingRace ? "Starting…" : "Start Race 🏇"}
               </button>
             )}
 
@@ -404,7 +404,7 @@ export default function RaceRoom({
             ) : (
               <div className="text-center py-8">
                 <p className="text-6xl mb-3 animate-bounce">🏇</p>
-                <p className="text-emerald-300">Race in progress...</p>
+                <p className="text-emerald-300">Race in progress…</p>
               </div>
             )}
 

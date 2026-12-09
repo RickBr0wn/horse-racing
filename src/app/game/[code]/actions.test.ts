@@ -85,22 +85,22 @@ describe("placing a Bet", () => {
   })
 
   it("rejects a Stake under £10", async () => {
-    expect(await actions.placeBetAction("r1", "a", 999)).toBe("Minimum bet is £10.")
+    expect(await actions.placeBetAction("r1", "a", 999)).toBe("The minimum Stake is £10.")
     expect(db.bet.create).not.toHaveBeenCalled()
   })
 
   it("rejects fractional pence and a Stake above the Balance", async () => {
-    expect(await actions.placeBetAction("r1", "a", 1000.5)).toBe("Minimum bet is £10.")
-    expect(await actions.placeBetAction("r1", "a", 10001)).toBe("Insufficient balance.")
+    expect(await actions.placeBetAction("r1", "a", 1000.5)).toBe("The minimum Stake is £10.")
+    expect(await actions.placeBetAction("r1", "a", 10001)).toBe("That's more than your Balance.")
   })
 
   it("rejects a horse not in the Field", async () => {
-    expect(await actions.placeBetAction("r1", "zzz", 1000)).toBe("Invalid horse selection.")
+    expect(await actions.placeBetAction("r1", "zzz", 1000)).toBe("That horse isn't running in this Race.")
   })
 
   it("rejects a Bet once the Betting Window has closed", async () => {
     db.race.findUnique.mockResolvedValue(race({ status: "BETTING_CLOSED" }))
-    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("Betting is not open.")
+    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("Betting isn't open.")
   })
 
   it("records a Bet and tells the room, without revealing the horse", async () => {
@@ -115,12 +115,12 @@ describe("placing a Bet", () => {
 
   it("a second Bet on the same Race is refused", async () => {
     db.bet.create.mockRejectedValue({ code: "P2002" })
-    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("You have already placed a bet.")
+    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("You've already placed a Bet.")
   })
 
   it("undoes the Bet if betting closed between the check and the insert", async () => {
     db.race.findUnique.mockResolvedValueOnce(race()).mockResolvedValueOnce({ status: "BETTING_CLOSED" })
-    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("Betting has closed.")
+    expect(await actions.placeBetAction("r1", "a", 1000)).toBe("Too late: betting has closed.")
     expect(db.bet.delete).toHaveBeenCalledWith({ where: { id: "bet1" } })
     expect(events()).not.toContain("bet-placed")
   })
@@ -152,9 +152,9 @@ describe("changing a Bet", () => {
   beforeEach(() => db.race.findUnique.mockResolvedValue(race()))
 
   it("applies the same Stake rules as placing one", async () => {
-    expect(await actions.changeBetAction("r1", "a", 500)).toBe("Minimum bet is £10.")
-    expect(await actions.changeBetAction("r1", "a", 20000)).toBe("Insufficient balance.")
-    expect(await actions.changeBetAction("r1", "nope", 1000)).toBe("Invalid horse selection.")
+    expect(await actions.changeBetAction("r1", "a", 500)).toBe("The minimum Stake is £10.")
+    expect(await actions.changeBetAction("r1", "a", 20000)).toBe("That's more than your Balance.")
+    expect(await actions.changeBetAction("r1", "nope", 1000)).toBe("That horse isn't running in this Race.")
     expect(db.bet.updateMany).not.toHaveBeenCalled()
   })
 
@@ -169,12 +169,12 @@ describe("changing a Bet", () => {
 
   it("reports that betting closed if the change lost the race", async () => {
     db.bet.updateMany.mockResolvedValue({ count: 0 })
-    expect(await actions.changeBetAction("r1", "b", 3000)).toBe("Betting has closed.")
+    expect(await actions.changeBetAction("r1", "b", 3000)).toBe("Too late: betting has closed.")
   })
 
   it("refuses someone who isn't in the Game", async () => {
     db.gamePlayer.findUnique.mockResolvedValue(null)
-    expect(await actions.changeBetAction("r1", "b", 3000)).toBe("You are not in this game.")
+    expect(await actions.changeBetAction("r1", "b", 3000)).toBe("You're not in this Game.")
   })
 })
 
@@ -192,7 +192,7 @@ describe("cancelling a Bet", () => {
 
   it("can't cancel after betting closes", async () => {
     db.bet.deleteMany.mockResolvedValue({ count: 0 })
-    expect(await actions.cancelBetAction("r1")).toBe("Betting has closed.")
+    expect(await actions.cancelBetAction("r1")).toBe("Too late: betting has closed.")
     expect(trigger).not.toHaveBeenCalled()
   })
 })
@@ -203,7 +203,7 @@ describe("starting a Race", () => {
   it("only the Host can start it", async () => {
     signInAs(SAM)
     db.race.findUnique.mockResolvedValue(race({ status: "BETTING_CLOSED" }))
-    expect(await actions.startRaceAction("r1")).toBe("Only the host can start the race.")
+    expect(await actions.startRaceAction("r1")).toBe("Only the Host can start the Race.")
   })
 
   it("needs betting closed first", async () => {
@@ -315,7 +315,7 @@ describe("completing a Race", () => {
   it("someone outside the Game can't settle it", async () => {
     db.race.findUnique.mockResolvedValueOnce({ gameId: "g1" })
     db.gamePlayer.findUnique.mockResolvedValue(null)
-    expect(await actions.completeRaceAction("r1")).toBe("You are not in this game.")
+    expect(await actions.completeRaceAction("r1")).toBe("You're not in this Game.")
   })
 
   it("the Game carries on after a Race that isn't the last", async () => {
@@ -384,13 +384,13 @@ describe("game end", () => {
   it("can't reveal a winner before the Game is over", async () => {
     signInAs(HOST)
     db.game.findUnique.mockResolvedValue(finished({ status: "ACTIVE" }))
-    expect(await actions.revealWinnerAction("g1")).toBe("The game isn't over yet.")
+    expect(await actions.revealWinnerAction("g1")).toBe("The Game isn't over yet.")
   })
 
   it("only the Host can reveal the winner or show standings", async () => {
     db.game.findUnique.mockResolvedValue(finished())
-    expect(await actions.revealWinnerAction("g1")).toBe("Only the host can do that.")
-    expect(await actions.showStandingsAction("g1")).toBe("Only the host can do that.")
+    expect(await actions.revealWinnerAction("g1")).toBe("Only the Host can do that.")
+    expect(await actions.showStandingsAction("g1")).toBe("Only the Host can do that.")
     expect(trigger).not.toHaveBeenCalled()
   })
 
@@ -398,7 +398,7 @@ describe("game end", () => {
     signInAs(HOST)
     db.game.findUnique.mockResolvedValue(game({ raceCount: 2 }))
     db.race.findMany.mockResolvedValue([{ status: "COMPLETE" }, { status: "COMPLETE" }])
-    expect(await actions.openBettingAction("g1")).toBe("All races have been run.")
+    expect(await actions.openBettingAction("g1")).toBe("All the Races have been run.")
   })
 })
 
@@ -423,7 +423,7 @@ describe("opening betting", () => {
   it("won't open a second Race while one is in progress", async () => {
     db.game.findUnique.mockResolvedValue(game())
     db.race.findMany.mockResolvedValue([{ status: "RACING" }])
-    expect(await actions.openBettingAction("g1")).toBe("A race is already in progress.")
+    expect(await actions.openBettingAction("g1")).toBe("A Race is already under way.")
   })
 })
 

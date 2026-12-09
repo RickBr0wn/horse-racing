@@ -61,7 +61,7 @@ export function WinnerScreen({ standings, isHost, onShowStandings, busy }: Winne
             disabled={busy}
             className="py-3 px-8 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-emerald-950 font-bold rounded-xl text-lg"
           >
-            {busy ? "..." : "Final standings"}
+            {busy ? "…" : "Final standings"}
           </button>
         ) : (
           <p className="text-emerald-400 text-sm">Take a bow.</p>
@@ -88,8 +88,8 @@ export function FinalStandings({ standings, startingMoney, currentPlayerId }: St
               <span className="text-white/70 font-bold w-6 tabular-nums">{s.rank}.</span>
               <span className="text-xl">{s.winner ? "🏆" : s.rank === 2 ? "🥈" : s.rank === 3 ? "🥉" : ""}</span>
               <span className="text-white font-semibold flex-1">{s.name}</span>
-              <span className={`text-xs tabular-nums ${profit >= 0 ? "text-emerald-300" : "text-red-300"}`}>
-                {profit >= 0 ? "+" : ""}{formatMoney(profit)}
+              <span className={`text-xs tabular-nums ${profit > 0 ? "text-emerald-300" : profit < 0 ? "text-red-300" : "text-white/70"}`}>
+                {profit === 0 ? "Broke even" : `${profit > 0 ? "+" : ""}${formatMoney(profit)}`}
               </span>
               <span className="text-white font-bold tabular-nums">{formatMoney(s.balance)}</span>
             </div>

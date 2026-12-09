@@ -15,7 +15,7 @@ export async function loginAction(
     })
   } catch (error) {
     if (error instanceof AuthError) {
-      return "Invalid email or password."
+      return "That email and password don't match an account."
     }
     throw error
   }

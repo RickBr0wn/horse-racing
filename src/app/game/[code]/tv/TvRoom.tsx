@@ -128,7 +128,7 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
     return () => { stopped = true; clearTimeout(timer) }
   }, [phase, running, raceId])
 
-  const raceLabel = race ? `Race ${race.raceNumber} of ${game.raceCount}` : `${game.raceCount} races tonight`
+  const raceLabel = race ? `Race ${race.raceNumber} of ${game.raceCount}` : `${game.raceCount} ${game.raceCount === 1 ? "Race" : "Races"} tonight`
   const leaderboard = [...players].sort((a, b) => b.balance - a.balance)
 
   return (
