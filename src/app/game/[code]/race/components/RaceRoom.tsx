@@ -21,6 +21,7 @@ import type { Conditions } from "@/lib/race/stable"
 import HorsePortrait from "./HorsePortrait"
 import { artUrls } from "@/lib/race/cast"
 import { usePreloadImages } from "@/lib/hooks/usePreloadImages"
+import { ui } from "@/app/ui"
 
 type HorsePublic = PublicHorse
 type BetSummary = {
@@ -271,7 +272,7 @@ export default function RaceRoom({
         </div>
 
         {actionError && (
-          <p className="text-sm text-red-300 bg-red-900/30 border border-red-700 rounded-lg px-4 py-3 text-center">
+          <p className={`${ui.error} text-center`}>
             {actionError}
           </p>
         )}
@@ -284,7 +285,7 @@ export default function RaceRoom({
               <button
                 onClick={handleOpenBetting}
                 disabled={openingBetting}
-                className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+                className={`${ui.primaryButton} text-lg`}
               >
                 {openingBetting ? "Opening…" : "Open Betting"}
               </button>
@@ -303,7 +304,7 @@ export default function RaceRoom({
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-white font-bold text-lg">{raceLabel}</h2>
-                <p className="text-amber-400 text-xs font-medium uppercase tracking-wide">Betting Open</p>
+                <p className="text-amber-400 text-xs font-medium uppercase tracking-widest">Betting Open</p>
               </div>
               {isHost && (
                 <button
@@ -337,7 +338,7 @@ export default function RaceRoom({
           <>
             <div>
               <h2 className="text-white font-bold text-lg">{raceLabel}</h2>
-              <p className="text-emerald-400 text-xs font-medium uppercase tracking-wide">Betting Closed</p>
+              <p className="text-emerald-400 text-xs font-medium uppercase tracking-widest">Betting Closed</p>
             </div>
 
             <div className="bg-white/10 rounded-2xl p-5 space-y-3">
@@ -366,7 +367,7 @@ export default function RaceRoom({
               <button
                 onClick={handleStartRace}
                 disabled={startingRace}
-                className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+                className={`${ui.primaryButton} text-lg`}
               >
                 {startingRace ? "Starting…" : "Start Race 🏇"}
               </button>
@@ -385,7 +386,7 @@ export default function RaceRoom({
           <>
             <div>
               <h2 className="text-white font-bold text-lg">{raceLabel}</h2>
-              <p className="text-amber-400 text-xs font-medium uppercase tracking-wide">
+              <p className="text-amber-400 text-xs font-medium uppercase tracking-widest">
                 Racing!
               </p>
             </div>

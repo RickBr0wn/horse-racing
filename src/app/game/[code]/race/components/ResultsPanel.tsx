@@ -1,6 +1,7 @@
 import { formatMoney } from "@/lib/format"
 import { BAILOUT_AMOUNT } from "@/lib/race/settlement"
 import HorsePortrait from "./HorsePortrait"
+import { ui } from "@/app/ui"
 
 type HorseFinish = { position: number; horseId: string; horseName: string; colour: string }
 type ResultSummary = {
@@ -59,7 +60,7 @@ export default function ResultsPanel({
     <div className="space-y-5">
       <div>
         <h2 className="text-white font-bold text-lg">Race {raceNumber} of {raceCount}</h2>
-        <p className="text-emerald-400 text-xs uppercase tracking-wide font-medium">Results</p>
+        <p className="text-emerald-400 text-xs uppercase tracking-widest font-medium">Results</p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2 items-start">
@@ -162,7 +163,7 @@ export default function ResultsPanel({
         <button
           onClick={onRevealWinner}
           disabled={revealing || !gameComplete}
-          className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+          className={`${ui.primaryButton} text-lg`}
         >
           {revealing ? "Drumroll…" : "Reveal the winner 🏆"}
         </button>
@@ -176,7 +177,7 @@ export default function ResultsPanel({
         <button
           onClick={onOpenNextRace}
           disabled={openingNextRace}
-          className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+          className={`${ui.primaryButton} text-lg`}
         >
           {openingNextRace ? "Opening…" : `Open Betting: Race ${raceNumber + 1}`}
         </button>

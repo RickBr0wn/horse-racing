@@ -9,6 +9,7 @@ import type { Conditions } from "@/lib/race/stable"
 import HorsePortrait from "./HorsePortrait"
 import HorseCardSheet from "./HorseCard"
 import Odds from "./Odds"
+import { ui } from "@/app/ui"
 
 const FIT_CLASS: Record<Fit, string> = { suits: "text-emerald-300", neutral: "text-white/75", against: "text-rose-300" }
 
@@ -71,7 +72,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
           </>
         )}
         <p className="text-emerald-400 text-xs">Waiting for everyone else. You can change your mind until betting closes.</p>
-        {error && <p className="text-sm text-red-300">{error}</p>}
+        {error && <p className={ui.error}>{error}</p>}
         <div className="flex gap-2 justify-center">
           <button
             onClick={startChange}
@@ -188,14 +189,14 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
               value={stakeInput}
               onChange={(e) => setStakeInput(e.target.value)}
               disabled={submitting}
-              className="flex-1 min-h-11 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white text-lg font-semibold focus:border-amber-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className="flex-1 min-h-11 bg-white/10 border border-white/20 rounded-xl px-3 py-2 text-white text-lg font-semibold focus:border-amber-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
           </div>
           <p className="text-emerald-400 text-xs mt-1">Balance: {formatMoney(playerBalance)}</p>
         </div>
 
         {error && (
-          <p className="text-sm text-red-300 bg-red-900/30 border border-red-700 rounded-lg px-3 py-2">{error}</p>
+          <p className={ui.error}>{error}</p>
         )}
 
         <div className="flex gap-2">
