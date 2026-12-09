@@ -22,7 +22,7 @@ Read `docs/adr/` for architectural decisions that must not be revisited without 
 
 - No external race data API. Races are fully simulated. See `docs/adr/0001-simulated-races.md`.
 - Each-way betting only (one bet per Player per Race). No separate win/place bet types.
-- Finishing positions are stored in the `horses` JSON on the Race, but must never be sent to the client before `race-completed` fires.
+- Finishing positions are stored in the `horses` JSON on the Race, but must never be sent to the client while the Betting Window is open. They are first sent at `race-started` (as `finishOrder`, so every screen can rebuild the race animation), which is only possible after betting has closed.
 - All real-time state flows through Pusher. Do not poll the database from the client for game state.
 - Balance is always stored as an integer (pence). Display as £ by dividing by 100.
 

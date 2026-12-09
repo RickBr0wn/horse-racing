@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma"
 import { pusher } from "@/lib/pusher"
 import { simulateRace } from "@/lib/race/simulate"
 import type { RaceSimulation } from "@/lib/race/types"
+import { planInputFrom } from "@/lib/race/race-plan"
 
 async function getCurrentUser() {
   const session = await auth()
@@ -57,7 +58,6 @@ export async function openBettingAction(gameId: string, code: string): Promise<s
       raceNumber,
       horses: simulation as unknown as object,
       status: "BETTING_OPEN",
-      startedAt: new Date(),
     },
   })
 
@@ -165,13 +165,12 @@ export async function startRaceAction(raceId: string, code: string): Promise<str
   if (race.game.hostId !== user.id) return "Only the host can start the race."
   if (race.status !== "BETTING_CLOSED") return "Betting must be closed first."
 
-  await prisma.race.update({ where: { id: raceId }, data: { status: "RACING" } })
+  await prisma.race.update({ where: { id: raceId }, data: { status: "RACING", startedAt: new Date() } })
 
+  // Three small values; every screen rebuilds the identical race from them.
+  // Betting is closed by now, so revealing the finish order here is safe.
   const simulation = race.horses as unknown as RaceSimulation
-  await pusher.trigger(`game-${code}`, "race-started", {
-    animationData: simulation.animationData,
-    commentary: simulation.commentary,
-  })
+  await pusher.trigger(`game-${code}`, "race-started", { plan: planInputFrom(simulation) })
 
   return null
 }

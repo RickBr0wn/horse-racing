@@ -1,7 +1,8 @@
 import { nanoid } from "nanoid"
 import { HORSE_NAMES, LANE_COLOURS } from "./names"
-import { generateCommentary } from "./commentary"
-import type { Horse, AnimationData, RaceSimulation } from "./types"
+import { createRng } from "./rng"
+import { pickScript } from "./scripts"
+import type { Horse, RaceSimulation } from "./types"
 
 // Predefined fractional odds mapped to decimal equivalents
 const FAVOURITE_ODDS: [string, number][] = [
@@ -56,28 +57,6 @@ function weightedFinishOrder(horses: Horse[]): string[] {
   return order
 }
 
-function generateAnimationData(horses: Horse[], finishOrder: string[]): AnimationData {
-  const data: AnimationData = {}
-
-  for (const horse of horses) {
-    const rank = finishOrder.indexOf(horse.id)
-    // Winner (rank 0) = position 1.0 at finish; last place = position near 0
-    const finalPosition = 1 - rank / horses.length
-
-    const checkpoints = [0]
-    for (let i = 1; i <= 4; i++) {
-      const progress = i / 5
-      const expected = finalPosition * progress
-      const noise = (Math.random() - 0.5) * 0.25
-      checkpoints.push(Math.max(0.02, Math.min(0.97, expected + noise)))
-    }
-    checkpoints.push(finalPosition)
-    data[horse.id] = checkpoints
-  }
-
-  return data
-}
-
 export function simulateRace(usedNames: string[] = []): RaceSimulation {
   const available = HORSE_NAMES.filter((n) => !usedNames.includes(n))
   const pool = available.length >= 8 ? available : HORSE_NAMES
@@ -101,8 +80,9 @@ export function simulateRace(usedNames: string[] = []): RaceSimulation {
     finishPosition: finishOrder.indexOf(h.id) + 1,
   }))
 
-  const commentary = generateCommentary(horsesWithPositions, finishOrder)
-  const animationData = generateAnimationData(horsesWithPositions, finishOrder)
+  // The finish order is fixed above; the script decides how the race gets there
+  const seed = Math.floor(Math.random() * 2 ** 31)
+  const script = pickScript(createRng(seed)).key
 
-  return { horses: horsesWithPositions, finishOrder, commentary, animationData }
+  return { horses: horsesWithPositions, finishOrder, script, seed }
 }

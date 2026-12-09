@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { redirect, notFound } from "next/navigation"
 import RaceRoom from "./components/RaceRoom"
 import type { RaceSimulation } from "@/lib/race/types"
+import { planInputFrom, type RacePlanInput } from "@/lib/race/race-plan"
 import type { BetHistoryEntry } from "./components/BettingHistory"
 
 type Props = { params: Promise<{ code: string }> }
@@ -54,6 +55,7 @@ export default async function RacePage({ params }: Props) {
   let initialRace: { id: string; raceNumber: number; status: string; horses: HorsePublic[] } | null = null
   let initialBettedIds: string[] = []
   let initialBetSummaries: BetSummary[] | null = null
+  let initialRunningRace: { plan: RacePlanInput; elapsedMs: number } | null = null
 
   if (currentRace) {
     const simulation = currentRace.horses as unknown as RaceSimulation
@@ -66,6 +68,14 @@ export default async function RacePage({ params }: Props) {
       raceNumber: currentRace.raceNumber,
       status: currentRace.status,
       horses: publicHorses,
+    }
+
+    // Refreshing mid-race rejoins the animation at the right moment
+    if (currentRace.status === "RACING") {
+      initialRunningRace = {
+        plan: planInputFrom(simulation),
+        elapsedMs: currentRace.startedAt ? new Date().getTime() - currentRace.startedAt.getTime() : 0,
+      }
     }
 
     const bets = await prisma.bet.findMany({
@@ -124,6 +134,7 @@ export default async function RacePage({ params }: Props) {
       initialBettedIds={initialBettedIds}
       initialBetSummaries={initialBetSummaries}
       initialBettingHistory={initialBettingHistory}
+      initialRunningRace={initialRunningRace}
     />
   )
 }

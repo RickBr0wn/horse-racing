@@ -1,134 +1,290 @@
 "use client"
 
-import { useEffect, useState } from "react"
+// Chase-cam race view. Chosen in the race animation prototype (PR #4):
+// the camera follows the leaders, with scrolling scenery, furlong boards,
+// a mini-map, and slow motion at the finish.
+import { useEffect, useMemo, useRef, useState } from "react"
+import CartoonHorse from "./CartoonHorse"
+import {
+  buildRacePlan, advance, raceTimeAfter, stateAt, distanceAt, expressionFor, playbackRate,
+  COUNTDOWN_MS, type RacePlanInput,
+} from "@/lib/race/race-plan"
+import { buildCommentary, yourHorseCommentary } from "@/lib/race/commentary"
+import { lookFor } from "@/lib/race/look"
 
-const CHECKPOINT_INTERVAL = 4000
-const TOTAL_CHECKPOINTS = 5
-
-const SPRITE_COLS = 4
-const SPRITE_ROWS = 3
-const TOTAL_FRAMES = SPRITE_COLS * SPRITE_ROWS
-const FRAME_INTERVAL = 80 // ~12fps
-
-const MASK_POSITIONS = Array.from({ length: TOTAL_FRAMES }, (_, f) => {
-  const col = f % SPRITE_COLS
-  const row = Math.floor(f / SPRITE_COLS)
-  return `${(col / (SPRITE_COLS - 1)) * 100}% ${(row / (SPRITE_ROWS - 1)) * 100}%`
-})
-
-// Shared frame clock — one interval drives all mounted HorseSprite components in sync
-let sharedFrame = 0
-const frameSubscribers = new Set<() => void>()
-let frameInterval: ReturnType<typeof setInterval> | null = null
-
-function subscribeToFrame(cb: () => void): () => void {
-  frameSubscribers.add(cb)
-  if (!frameInterval) {
-    frameInterval = setInterval(() => {
-      sharedFrame = (sharedFrame + 1) % TOTAL_FRAMES
-      frameSubscribers.forEach((fn) => fn())
-    }, FRAME_INTERVAL)
-  }
-  return () => {
-    frameSubscribers.delete(cb)
-    if (frameSubscribers.size === 0 && frameInterval) {
-      clearInterval(frameInterval)
-      frameInterval = null
-      sharedFrame = 0
-    }
-  }
-}
-
-function HorseSprite({ colour }: { colour: string }) {
-  const [frame, setFrame] = useState(sharedFrame)
-
-  useEffect(() => {
-    return subscribeToFrame(() => setFrame(sharedFrame))
-  }, [])
-
-  return (
-    <div
-      className="flex-shrink-0"
-      style={{
-        width: 64,
-        height: 48,
-        backgroundColor: colour,
-        maskImage: "url('/images/horse-sprite-sheet.png')",
-        maskSize: `${SPRITE_COLS * 100}% ${SPRITE_ROWS * 100}%`,
-        maskPosition: MASK_POSITIONS[frame],
-        maskRepeat: "no-repeat",
-      }}
-    />
-  )
-}
-
-type HorsePublic = {
-  id: string
-  name: string
-  colour: string
-  odds: string
-}
+type HorsePublic = { id: string; name: string; colour: string; odds: string }
 
 type Props = {
   horses: HorsePublic[]
-  animationData: Record<string, number[]>
+  planInput: RacePlanInput
+  elapsedMsAtMount: number // time since the race started (0 live; more if rejoining after a refresh)
+  yourHorseId: string | null
   onComplete: () => void
 }
 
-export default function RaceTrack({ horses, animationData, onComplete }: Props) {
-  const [checkpoint, setCheckpoint] = useState(0)
+const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"]
+
+export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHorseId, onComplete }: Props) {
+  const planKey = `${planInput.script}:${planInput.seed}:${planInput.finishOrder.join(",")}`
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- planKey captures planInput's contents
+  const plan = useMemo(() => buildRacePlan(planInput), [planKey])
+
+  const names = useMemo(() => Object.fromEntries(horses.map((h) => [h.id, h.name])), [horses])
+  const looks = useMemo(() => Object.fromEntries(horses.map((h, i) => [h.id, lookFor(h, i + 1)])), [horses])
+  const commentary = useMemo(() => {
+    const yours = yourHorseId ? yourHorseCommentary(plan, yourHorseId, names[yourHorseId] ?? "") : []
+    return [...buildCommentary(plan, names), ...yours].sort((a, b) => a.time - b.time)
+  }, [plan, names, yourHorseId])
+
+  const [snap, setSnap] = useState({ t: 0, strides: {} as Record<string, number>, countdown: 3 as number | null })
+  const onCompleteRef = useRef(onComplete)
+  useEffect(() => { onCompleteRef.current = onComplete }, [onComplete])
 
   useEffect(() => {
-    let cp = 0
-    setCheckpoint(1)
-    cp = 1
+    const startedAtMs = Date.now() - elapsedMsAtMount
+    let t = raceTimeAfter(plan, elapsedMsAtMount)
+    const strides: Record<string, number> = Object.fromEntries(plan.finishOrder.map((id, i) => [id, i * 1.7]))
+    let completed = false
+    let last = performance.now()
+    let raf = 0
 
-    const interval = setInterval(() => {
-      cp++
-      setCheckpoint(cp)
-      if (cp >= TOTAL_CHECKPOINTS) {
-        clearInterval(interval)
-        setTimeout(() => onComplete(), CHECKPOINT_INTERVAL)
+    function tick(now: number) {
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
+      const elapsed = Date.now() - startedAtMs
+      if (elapsed >= COUNTDOWN_MS && t < plan.tEnd) {
+        const rate = playbackRate(plan, t)
+        t = advance(plan, t, dt)
+        // each horse's legs move with its own speed, so they don't run in lockstep
+        for (const id of plan.finishOrder) {
+          const v = (distanceAt(plan, id, t + 0.005) - distanceAt(plan, id, t - 0.005)) / 0.01
+          strides[id] += dt * rate * (v < 0.05 ? 0 : 6 + v * 12)
+        }
       }
-    }, CHECKPOINT_INTERVAL)
+      setSnap({
+        t,
+        strides: { ...strides },
+        countdown: elapsed < COUNTDOWN_MS ? Math.ceil((COUNTDOWN_MS - elapsed) / 1000) : null,
+      })
+      if (t >= plan.tEnd && !completed) {
+        completed = true
+        onCompleteRef.current()
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [plan, elapsedMsAtMount])
 
-    return () => clearInterval(interval)
-  }, [onComplete])
+  const { t, strides, countdown } = snap
+  const states = stateAt(plan, t)
+  const slowMo = t > 0 && playbackRate(plan, t) < 0.9
+  const heard = commentary.filter((l) => l.time <= t && t > 0).slice(-3).reverse()
 
   return (
-    <div className="relative bg-emerald-900/40 rounded-2xl px-4 pt-8 pb-4 overflow-hidden">
-      {/* Finish line */}
+    <div className="space-y-3">
+      <div className="relative rounded-2xl overflow-hidden border-4 border-white/80">
+        <ChaseCam
+          order={plan.finishOrder}
+          states={states}
+          t={t}
+          strides={strides}
+          looks={looks}
+          names={names}
+          yourHorseId={yourHorseId}
+          slowMo={slowMo}
+        />
+        {countdown !== null && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-black/20">
+            <span
+              key={countdown}
+              className="text-[8rem] sm:text-[12rem] font-black text-amber-300 drop-shadow-[0_8px_0_rgba(0,0,0,0.6)] animate-[countdown-pop_0.5s_ease-out]"
+            >
+              {countdown}
+            </span>
+          </div>
+        )}
+        {t >= 1 && t < 1.02 && (
+          <div className="absolute inset-0 bg-white pointer-events-none" style={{ opacity: 0.7 * (1 - (t - 1) / 0.02) }} />
+        )}
+      </div>
+
+      <div className="h-24 overflow-hidden flex flex-col items-center">
+        {heard.length === 0 && <p className="text-emerald-400/60 text-sm">Under starter&apos;s orders...</p>}
+        {heard.map((l, i) => (
+          <p
+            key={`${l.time}-${l.text}`}
+            className={`text-center animate-[line-in_0.35s_ease-out] ${
+              i === 0
+                ? l.tone === "big"
+                  ? "text-2xl sm:text-3xl font-black text-amber-300"
+                  : l.tone === "you"
+                    ? "text-xl sm:text-2xl font-bold text-amber-200"
+                    : "text-xl sm:text-2xl font-bold text-white"
+                : "text-sm sm:text-base text-white/40"
+            }`}
+          >
+            {l.text}
+          </p>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(1000)
+  useEffect(() => {
+    if (!ref.current) return
+    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    ro.observe(ref.current)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, width] as const
+}
+
+type ChaseCamProps = {
+  order: string[]
+  states: ReturnType<typeof stateAt>
+  t: number
+  strides: Record<string, number>
+  looks: Record<string, ReturnType<typeof lookFor>>
+  names: Record<string, string>
+  yourHorseId: string | null
+  slowMo: boolean
+}
+
+function ChaseCam({ order, states, t, strides, looks, names, yourHorseId, slowMo }: ChaseCamProps) {
+  const [ref, vw] = useWidth()
+  const compact = vw < 640
+  const laneH = compact ? 40 : 62
+  const horseSize = Math.round(laneH * 1.68)
+  const TOP = compact ? 60 : 90 // sky, crowd and rail
+  const GATE = compact ? 60 : 120
+  const WORLD = Math.max(compact ? 2400 : 4200, vw * 4.5) // px from the stalls to the finish line
+  const trackH = laneH * order.length
+
+  // Frame the front of the race: leader ~72% across, pulling back to keep 3rd
+  // in shot. Positions change smoothly, so the camera needs no smoothing.
+  // Stop panning with the line ~60% across so the pull-up stays in view.
+  const byRank = [...states].sort((a, b) => a.rank - b.rank)
+  const leadX = GATE + byRank[0].d * WORLD
+  const thirdX = GATE + byRank[Math.min(2, byRank.length - 1)].d * WORLD
+  const cam = Math.max(0, Math.min(GATE + WORLD - vw * 0.6, Math.min(leadX - vw * 0.72, thirdX - vw * 0.25)))
+
+  return (
+    <div ref={ref} className="relative overflow-hidden select-none" style={{ height: TOP + trackH + 40, background: "#4caf45" }}>
+      {/* sky + crowd, scrolling slower for depth (parallax) */}
+      <div className="absolute inset-x-0 top-0" style={{ height: TOP - 14, background: "linear-gradient(#7dd3fc, #bae6fd)" }} />
       <div
-        className="absolute top-0 bottom-0 w-px bg-white/25 pointer-events-none"
-        style={{ left: "calc(4px + 88%)" }}
+        className="absolute inset-x-0"
+        style={{
+          top: compact ? 14 : 24,
+          height: TOP - (compact ? 28 : 38),
+          backgroundImage:
+            "radial-gradient(circle at 10px 10px, #f87171 6px, transparent 7px), radial-gradient(circle at 30px 18px, #60a5fa 6px, transparent 7px), radial-gradient(circle at 50px 8px, #fbbf24 6px, transparent 7px), radial-gradient(circle at 70px 20px, #a78bfa 6px, transparent 7px), linear-gradient(#475569, #334155)",
+          backgroundSize: "80px 28px, 80px 28px, 80px 28px, 80px 28px, 100% 100%",
+          backgroundPositionX: `${-cam * 0.35}px`,
+        }}
       />
-      <p
-        className="absolute text-white/25 text-xs font-medium pointer-events-none"
-        style={{ left: "calc(4px + 89%)", top: "8px" }}
-      >
-        FINISH
-      </p>
+      {/* rail and turf move with the camera */}
+      <div
+        className="absolute inset-x-0"
+        style={{
+          top: TOP - 16,
+          height: 14,
+          background: "linear-gradient(#fff 0 4px, transparent 4px), repeating-linear-gradient(90deg, #fff 0 6px, transparent 6px 140px)",
+          backgroundPositionX: `${-cam}px`,
+        }}
+      />
+      <div
+        className="absolute inset-x-0"
+        style={{
+          top: TOP,
+          height: trackH + 40,
+          background: "repeating-linear-gradient(90deg, #4caf45 0 220px, #43a33d 220px 440px)",
+          backgroundPositionX: `${-cam}px`,
+        }}
+      />
 
-      <div className="space-y-1 pr-2">
-        {horses.map((horse) => {
-          const checkpoints = animationData[horse.id] ?? Array(6).fill(0)
-          const fraction = checkpoints[Math.min(checkpoint, checkpoints.length - 1)] ?? 0
-
-          return (
-            <div key={horse.id} className="relative h-14">
-              <div
-                className="absolute top-0 flex items-end gap-1.5"
-                style={{
-                  left: `${fraction * 88}%`,
-                  transition: `left ${CHECKPOINT_INTERVAL}ms linear`,
-                }}
-              >
-                <span className="text-white text-xs font-medium whitespace-nowrap leading-none mb-1">
-                  {horse.name}
-                </span>
-                <HorseSprite colour={horse.colour} />
-              </div>
+      {/* furlong boards */}
+      {[0.25, 0.5, 0.75].map((m) => {
+        const x = GATE + m * WORLD - cam
+        if (x < -100 || x > vw + 100) return null
+        return (
+          <div key={m} className="absolute" style={{ left: x, top: TOP - (compact ? 44 : 60) }}>
+            <div className="bg-white text-black font-black text-xs sm:text-sm px-2 py-1 rounded shadow border-2 border-red-600">
+              {m === 0.75 ? "¼ TO GO" : m === 0.5 ? "½" : "¾"}
             </div>
+          </div>
+        )
+      })}
+
+      {/* stalls and finish line */}
+      <div className="absolute" style={{ left: GATE - cam - 8, top: TOP, height: trackH, width: 10, background: "repeating-linear-gradient(#9ca3af 0 12px, #e5e7eb 12px 24px)" }} />
+      <div className="absolute" style={{ left: GATE + WORLD - cam, top: TOP - 40, height: trackH + 40, width: 14, background: "repeating-linear-gradient(#fff 0 14px, #111 14px 28px)" }} />
+      <div className="absolute text-xs font-black text-white bg-red-600 px-2 rounded" style={{ left: GATE + WORLD - cam - 18, top: TOP - 58 }}>
+        FINISH
+      </div>
+
+      {/* runners: one lane each, in card order */}
+      {order.map((id, lane) => {
+        const h = states.find((s) => s.id === id)!
+        const x = GATE + h.d * WORLD - cam
+        const y = TOP + lane * laneH - laneH * 0.3
+        const isYours = id === yourHorseId
+        if (x < -10) {
+          // off the left edge: a chip so nobody's horse disappears entirely
+          return (
+            <div key={id} className="absolute left-1 flex items-center gap-1 text-[11px] font-bold text-white bg-black/50 rounded-full pr-2" style={{ top: y + laneH * 0.55, zIndex: 20 }}>
+              <span className="w-5 h-5 rounded-full grid place-items-center" style={{ background: looks[id].vest }}>◀</span>
+              {names[id]} {ORDINAL[h.rank]}
+            </div>
+          )
+        }
+        return (
+          <div key={id} className="absolute" style={{ left: x - horseSize * 0.88, top: y, zIndex: lane }}>
+            <div className="relative">
+              {isYours && (
+                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-black text-[10px] font-black px-1.5 rounded-full shadow z-10">
+                  YOU
+                </span>
+              )}
+              <div className="absolute left-[22%] bottom-[2px] w-[60%] h-[10%] rounded-full bg-black/25 blur-[2px]" />
+              <CartoonHorse c={looks[id]} stride={strides[id] ?? 0} expression={expressionFor(h, t)} size={horseSize} />
+              {isYours && (
+                <div className="absolute -inset-1 rounded-full pointer-events-none" style={{ boxShadow: "0 0 30px 6px rgba(251,191,36,0.55)" }} />
+              )}
+            </div>
+          </div>
+        )
+      })}
+
+      {/* slow-motion vignette */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-opacity duration-500"
+        style={{ opacity: slowMo ? 1 : 0, boxShadow: "inset 0 0 160px 40px rgba(0,0,0,0.75)" }}
+      />
+
+      {/* mini-map: the whole field at a glance */}
+      <div className="absolute left-4 right-4 bottom-2 h-6 bg-black/50 rounded-full">
+        <div className="absolute inset-y-0 right-3 w-0.5 bg-white" />
+        {states.map((h) => {
+          const yours = h.id === yourHorseId
+          return (
+            <div
+              key={h.id}
+              className="absolute top-1/2 -translate-y-1/2 rounded-full border border-black"
+              style={{
+                left: `calc(${Math.min(1.04, h.d) * 96}% + 2px)`,
+                width: yours ? 16 : 11,
+                height: yours ? 16 : 11,
+                background: looks[h.id].vest,
+                boxShadow: yours ? "0 0 0 2px #fbbf24" : undefined,
+                zIndex: yours ? 2 : 1,
+              }}
+            />
           )
         })}
       </div>
