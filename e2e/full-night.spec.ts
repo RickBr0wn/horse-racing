@@ -32,7 +32,8 @@ test("a full night: four Races, a Bet change, a refresh mid-Race, a Bailout, the
   const goAllIn = async (p: Page) => {
     const pounds = Math.floor(await balanceOf(p)) - 5
     await placeBet(p, await longestOddsIndex(p), pounds)
-    await expect(p.getByText(new RegExp(`£${pounds} each-way on`))).toBeVisible({ timeout: 15_000 })
+    // Shown as the app shows money: £1,579, not £1579
+    await expect(p.getByText(`£${pounds.toLocaleString("en-GB")} each-way on`)).toBeVisible({ timeout: 15_000 })
   }
 
   let bailouts = 0

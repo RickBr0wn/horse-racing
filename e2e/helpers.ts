@@ -81,12 +81,15 @@ export async function balanceOf(player: Page): Promise<number> {
   return Number(text!.replace(/[^\d.]/g, ""))
 }
 
-// Position in the list of the horse with the longest odds (least likely to place)
+// Position in the list of the horse with the longest odds (least likely to place).
+// Reads each row's odds element: the button's whole text runs the form straight
+// into the odds ("Form 3-1-25/1"), which would misread 5/1 as 25/1.
 export async function longestOddsIndex(player: Page): Promise<number> {
-  const names = await player.getByRole("button", { name: / \d+\/\d+$/ }).allTextContents()
-  const odds = names.map((n) => {
-    const [a, b] = n.match(/(\d+)\/(\d+)\s*$/)!.slice(1).map(Number)
-    return a / b
-  })
+  const rows = player.getByRole("button", { name: / \d+\/\d+$/ })
+  const odds: number[] = []
+  for (const row of await rows.all()) {
+    const [a, b] = (await row.locator("span.tabular-nums").last().textContent())!.trim().split("/").map(Number)
+    odds.push(a / b)
+  }
   return odds.indexOf(Math.max(...odds))
 }
