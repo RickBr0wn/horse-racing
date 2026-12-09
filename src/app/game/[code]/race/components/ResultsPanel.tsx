@@ -69,7 +69,7 @@ export default function ResultsPanel({
         <div className="space-y-2">
           {finishOrderHorses.map((h) => (
             <div key={h.horseId} className="flex items-center gap-3">
-              <span className={`text-sm w-7 flex-shrink-0 ${h.position <= 3 ? "text-amber-400 font-semibold" : "text-white/30"}`}>
+              <span className={`text-sm w-7 flex-shrink-0 ${h.position <= 3 ? "text-amber-400 font-semibold" : "text-white/70"}`}>
                 {ordinal(h.position)}
               </span>
               <HorsePortrait name={h.horseName} colour={h.colour} size={h.position === 1 ? 44 : 32} />
@@ -99,7 +99,7 @@ export default function ResultsPanel({
         }`}>
           <p className="text-emerald-300 text-sm font-medium mb-2">Your result</p>
           {myResult.passed ? (
-            <p className="text-white/50 text-sm">You passed this race</p>
+            <p className="text-white/70 text-sm">You passed this race</p>
           ) : (
             <>
               <p className="text-white/70 text-sm">
@@ -110,10 +110,10 @@ export default function ResultsPanel({
               </p>
               <div className="mt-1 space-y-0.5">
                 {myResult.winPayout > 0 && (
-                  <p className="text-emerald-500 text-xs">Win: {formatMoney(myResult.winPayout)}</p>
+                  <p className="text-emerald-400 text-xs">Win: {formatMoney(myResult.winPayout)}</p>
                 )}
                 {myResult.placePayout > 0 && (
-                  <p className="text-emerald-500 text-xs">Place: {formatMoney(myResult.placePayout)}</p>
+                  <p className="text-emerald-400 text-xs">Place: {formatMoney(myResult.placePayout)}</p>
                 )}
               </div>
             </>
@@ -136,14 +136,14 @@ export default function ResultsPanel({
             const change = getChange(player.id)
             const isMe = player.id === currentPlayerId
             return (
-              <div key={player.id} className={`flex items-center gap-3 ${isMe ? "" : "opacity-60"}`}>
-                <span className="text-white/40 text-sm w-5 flex-shrink-0">{i + 1}.</span>
+              <div key={player.id} className={`flex items-center gap-3 rounded-lg -mx-2 px-2 py-1 ${isMe ? "ring-1 ring-amber-400/70" : ""}`}>
+                <span className="text-white/70 text-sm w-5 flex-shrink-0">{i + 1}.</span>
                 <div className="w-7 h-7 rounded-full bg-amber-400 flex items-center justify-center text-emerald-950 text-xs font-bold flex-shrink-0">
                   {player.name[0].toUpperCase()}
                 </div>
                 <span className="text-white text-sm font-medium flex-1">{player.name}</span>
                 {change !== 0 && (
-                  <span className={`text-xs tabular-nums ${change > 0 ? "text-emerald-400" : "text-red-400"}`}>
+                  <span className={`text-xs tabular-nums ${change > 0 ? "text-emerald-300" : "text-red-300"}`}>
                     {change > 0 ? "+" : ""}{formatMoney(change)}
                   </span>
                 )}

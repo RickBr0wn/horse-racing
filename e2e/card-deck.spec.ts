@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { createGame, joinGame, newPlayer, openBetting, startGame } from "./helpers"
+import { HORSE_ROW, createGame, joinGame, newPlayer, openBetting, startGame } from "./helpers"
 
 // Milestone 6: the horse card in the real Bet flow. Uses the dev database and Pusher.
 test("open a card, back the horse, then change and cancel the Bet", async ({ browser }, info) => {
@@ -18,12 +18,13 @@ test("open a card, back the horse, then change and cancel the Bet", async ({ bro
   await cardButtons.nth(1).click()
   const dialog = player.getByRole("dialog")
   await expect(dialog).toBeVisible()
-  const backButton = dialog.getByRole("button", { name: /^Back .+ at \d+\/\d+$/ })
-  const horseName = (await backButton.textContent())!.replace(/^Back /, "").replace(/ at \d+\/\d+$/, "")
+  const backButton = dialog.getByRole("button", { name: /^Back .+ at (\d+ to \d+|evens)$/ })
+  // Its text carries the odds twice (shown, then spoken), so take the name only
+  const horseName = (await backButton.textContent())!.match(/^Back (.+?) at \d+\/\d+/)![1]
   await player.screenshot({ path: `test-results/card-front-${info.project.name}.png` })
 
   // Flip to the stats and back again
-  await dialog.getByRole("button", { name: `Show ${horseName}'s stats` }).click()
+  await dialog.getByRole("button", { name: `See ${horseName}'s stats` }).click()
   await expect(dialog.getByText("Tipster says:")).toBeVisible()
   await player.waitForTimeout(600)
   await player.screenshot({ path: `test-results/card-back-${info.project.name}.png` })
@@ -42,7 +43,7 @@ test("open a card, back the horse, then change and cancel the Bet", async ({ bro
 
   // Change to the first horse for £30
   await player.getByRole("button", { name: "Change" }).click()
-  await player.getByRole("button", { name: / \d+\/\d+$/ }).first().click()
+  await player.getByRole("button", { name: HORSE_ROW }).first().click()
   await player.getByRole("spinbutton").fill("30")
   await player.getByRole("button", { name: "Save changes" }).click()
   await expect(player.getByText(/£30 each-way on/)).toBeVisible()

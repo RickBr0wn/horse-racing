@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { placeBetAction, passBetAction, changeBetAction, cancelBetAction } from "../../actions"
 import { formatMoney } from "@/lib/format"
 import { MIN_STAKE, type PublicHorse } from "@/lib/race/settlement"
@@ -8,8 +8,9 @@ import { STYLE_ICON, conditionsLine, describeHorse, type Fit } from "@/lib/race/
 import type { Conditions } from "@/lib/race/stable"
 import HorsePortrait from "./HorsePortrait"
 import HorseCardSheet from "./HorseCard"
+import Odds from "./Odds"
 
-const FIT_CLASS: Record<Fit, string> = { suits: "text-emerald-300", neutral: "text-white/50", against: "text-rose-300/80" }
+const FIT_CLASS: Record<Fit, string> = { suits: "text-emerald-300", neutral: "text-white/75", against: "text-rose-300" }
 
 export type MyBet = { horseId: string; stake: number; passed: boolean }
 
@@ -29,6 +30,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cardIndex, setCardIndex] = useState<number | null>(null) // which horse's card is open
+  const stakeId = useId()
 
   async function run(action: () => Promise<string | null>, onSuccess: () => void) {
     setSubmitting(true)
@@ -63,25 +65,25 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
           )}
           <p className="text-white font-semibold">
             {formatMoney(myBet.stake)} each-way on{" "}
-            <span style={{ color: horse?.colour }}>{horse?.name}</span>{" "}
-            <span className="text-amber-400">{horse?.odds}</span>
+            <span>{horse?.name}</span>{" "}
+            {horse && <Odds value={horse.odds} className="text-amber-400" />}
           </p>
           </>
         )}
-        <p className="text-emerald-500 text-xs">Waiting for all players... You can change your mind until betting closes.</p>
+        <p className="text-emerald-400 text-xs">Waiting for all players... You can change your mind until betting closes.</p>
         {error && <p className="text-sm text-red-300">{error}</p>}
         <div className="flex gap-2 justify-center">
           <button
             onClick={startChange}
             disabled={submitting}
-            className="px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
+            className="min-h-11 px-5 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
           >
             {myBet.passed ? "Place a Bet instead" : "Change"}
           </button>
           <button
             onClick={() => run(() => cancelBetAction(raceId), () => onMyBetChange(null))}
             disabled={submitting}
-            className="px-4 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
+            className="min-h-11 px-5 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
           >
             {submitting ? "..." : myBet.passed ? "Undo Pass" : "Cancel Bet"}
           </button>
@@ -132,23 +134,23 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
               <span className="text-white font-medium block">{horse.name}</span>
               {card && (
                 <>
-                  <span className="block text-xs leading-snug mt-0.5 text-white/60">
+                  <span className="block text-xs leading-snug mt-0.5 text-white/70">
                     <span aria-hidden>{STYLE_ICON[horse.runningStyle!]}</span> {card.style} · <span className={FIT_CLASS[card.distanceFit]}>{card.stamina}</span>
                   </span>
-                  <span className="block text-xs leading-snug text-white/60">
+                  <span className="block text-xs leading-snug text-white/70">
                     <span className={FIT_CLASS[card.goingFit]}>{card.likes}</span> ·{" "}
                     {card.form === "First run" ? card.form : <>Form <span className="text-white/80 tabular-nums">{card.form}</span></>}
                   </span>
                 </>
               )}
             </span>
-            <span className="text-amber-400 font-bold text-sm tabular-nums">{horse.odds}</span>
+            <Odds value={horse.odds} className="text-amber-400 font-bold text-sm tabular-nums" />
           </button>
           <button
             type="button"
             onClick={() => setCardIndex(index)}
             aria-label={`${horse.name}'s card`}
-            className="w-11 shrink-0 grid place-items-center text-white/50 hover:text-white border-l border-white/10 rounded-r-xl"
+            className="w-11 shrink-0 grid place-items-center text-white/70 hover:text-white border-l border-white/10 rounded-r-xl"
           >
             <span aria-hidden className="text-lg">🃏</span>
           </button>
@@ -165,29 +167,31 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
           onBack={() => { setSelectedId(horses[cardIndex].id); setCardIndex(null) }}
         />
       )}
-      <p className="text-xs text-white/40 text-center">Tap 🃏 for a horse&apos;s card.</p>
+      <p className="text-xs text-white/70 text-center">Tap 🃏 for a horse&apos;s card.</p>
       {conditions && (
-        <p className="text-xs text-white/40 text-center">
-          <span className="text-emerald-300">Green</span> suits today,{" "}<span className="text-rose-300/80">red</span>{" "}doesn&apos;t.
+        <p className="text-xs text-white/70 text-center">
+          <span className="text-emerald-300">Green</span> suits today,{" "}<span className="text-rose-300">red</span>{" "}doesn&apos;t.
         </p>
       )}
 
       <div className="bg-white/10 rounded-2xl p-4 space-y-3">
         <div>
-          <label className="text-emerald-300 text-xs font-medium block mb-1.5">Stake (each-way)</label>
+          <label htmlFor={stakeId} className="text-emerald-300 text-xs font-medium block mb-1.5">Stake (each-way)</label>
           <div className="flex items-center gap-2">
             <span className="text-white font-bold text-lg">£</span>
             <input
+              id={stakeId}
               type="number"
+              inputMode="numeric"
               min="10"
               step="1"
               value={stakeInput}
               onChange={(e) => setStakeInput(e.target.value)}
               disabled={submitting}
-              className="flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white text-lg font-semibold focus:outline-none focus:border-amber-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className="flex-1 min-h-11 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white text-lg font-semibold focus:border-amber-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
           </div>
-          <p className="text-emerald-500 text-xs mt-1">Balance: {formatMoney(playerBalance)}</p>
+          <p className="text-emerald-400 text-xs mt-1">Balance: {formatMoney(playerBalance)}</p>
         </div>
 
         {error && (
@@ -198,7 +202,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
           <button
             onClick={handleBet}
             disabled={!canBet || submitting}
-            className="flex-1 py-2.5 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors"
+            className="flex-1 min-h-11 py-2.5 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors"
           >
             {submitting ? "Saving..." : myBet ? "Save changes" : "Place Bet"}
           </button>
@@ -206,7 +210,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
             <button
               onClick={() => { setEditing(false); setError(null) }}
               disabled={submitting}
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
+              className="min-h-11 px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
             >
               Back
             </button>
@@ -214,7 +218,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
             <button
               onClick={() => run(() => passBetAction(raceId), () => onMyBetChange({ horseId: "", stake: 0, passed: true }))}
               disabled={submitting}
-              className="px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
+              className="min-h-11 px-4 py-2.5 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white rounded-xl transition-colors text-sm"
             >
               Pass
             </button>

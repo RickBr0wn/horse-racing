@@ -20,7 +20,7 @@ export default async function HomePage() {
         <p className="mt-3 text-emerald-300 text-lg max-w-sm mx-auto">
           Bet fake money on simulated horse races with friends and family.
         </p>
-        <p className="mt-2 text-emerald-500 text-sm">No real money. Just bragging rights.</p>
+        <p className="mt-2 text-emerald-400 text-sm">No real money. Just bragging rights.</p>
         <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
           <Link
             href="/auth/register"

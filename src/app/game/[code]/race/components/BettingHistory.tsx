@@ -25,18 +25,18 @@ export default function BettingHistory({ history }: Props) {
           const net = entry.passed ? 0 : entry.winPayout + entry.placePayout - entry.stake
           return (
             <div key={entry.raceNumber} className="flex items-center gap-3 bg-white/5 rounded-xl px-4 py-2.5">
-              <span className="text-white/30 text-xs font-mono w-6 flex-shrink-0">R{entry.raceNumber}</span>
+              <span className="text-white/70 text-xs font-mono w-6 flex-shrink-0">R{entry.raceNumber}</span>
               {entry.passed ? (
-                <span className="text-white/40 text-sm flex-1">Passed</span>
+                <span className="text-white/70 text-sm flex-1">Passed</span>
               ) : (
                 <>
                   <HorsePortrait name={entry.horseName} colour={entry.horseColour} size={28} />
                   <span className="text-white text-sm flex-1">{entry.horseName}</span>
-                  <span className="text-white/40 text-xs">{entry.odds}</span>
+                  <span className="text-white/70 text-xs">{entry.odds}</span>
                 </>
               )}
               <span className={`text-sm font-semibold tabular-nums ${
-                net > 0 ? "text-emerald-400" : net < 0 ? "text-red-400" : "text-white/30"
+                net > 0 ? "text-emerald-400" : net < 0 ? "text-red-400" : "text-white/70"
               }`}>
                 {net > 0 ? "+" : ""}{net === 0 ? "£0" : formatMoney(net)}
               </span>
