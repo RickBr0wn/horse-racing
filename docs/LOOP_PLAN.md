@@ -6,7 +6,6 @@ Suggested loop prompt:
 > Work through docs/LOOP_PLAN.md: take the first unticked task, complete it to the quality bar, tick it, then continue. Stop only at a Rich-only gate.
 
 ## Notes for Rich (newest first)
-- **2026-12-09, URGENT: #20 is merged but its migration isn't applied.** `main` reads `Game.winnerRevealedAt`, and the Neon database doesn't have that column yet, so loading any Game fails with "ColumnNotFound". That includes production, if it uses the same database. Run `pnpm prisma migrate deploy`, then `pnpm e2e e2e/full-night.spec.ts --project=phone`. Sound (#25) is waiting on this for its real-app check.
 - **2026-12-09: stray `public/artwork/` folder left in place.** It's untracked, so it won't be committed. It holds an older export of Copper Kettle (same size, different bytes from the approved files, saved at 01:03 that morning), so check you don't need it, then delete it. Claude's permission settings blocked deleting it: delete it yourself when convenient.
 - **2026-12-09: branch protection is not on.** GitHub only offers it (and rulesets) on public repos or GitHub Pro, and this repo is private on the free plan. Options: make the repo public, upgrade to Pro (about $4 a month), or live without it. Until then Claude checks `gh pr checks` itself and never merges a PR that isn't green.
 
@@ -47,7 +46,9 @@ _(newest last)_
 - 2026-12-09, #22: copy pass (error messages in the game's voice, domain terms capitalised, ellipses).
 - 2026-12-09, #23: visual consistency (shared `ui` tokens; sign-in, register, new Game and join moved onto the dark style).
 - 2026-12-09, #20 (merged by Rich): `Game.winnerRevealedAt`, so a refresh after the standings shows them.
+- 2026-12-09: Rich applied #20's migration; full-night e2e passes.
 - 2026-12-09, #24 (merged at Rich's request): welcome screens, with the cast galloping in and a lobby menu fronted by cast characters.
+- 2026-12-09, #25: sound (synthesised crowd, hooves, bell, fanfare, browser-voice commentator; TV on, phones off).
 
 ---
 
@@ -93,7 +94,7 @@ _(newest last)_
 - [x] Accessibility pass: contrast on the dark green UI, focus states, screen-reader labels on odds and Bet buttons, tap targets at least 44px. (#21)
 - [x] Copy pass: every screen in the game's voice, no em dashes, canonical domain terms. (#22)
 - [x] Visual consistency pass: spacing, type scale and colours across lobby, betting, race, results, leaderboard and winner screens. (#23)
-- [ ] Sound (#25, Rich: "sound is important", so no longer optional; includes a commentator voice): crowd noise building into the slow-motion finish, off by default on phones, with a mute control.
+- [x] Sound (#25, Rich: "sound is important", so no longer optional; includes a commentator voice): crowd noise building into the slow-motion finish, off by default on phones, with a mute control.
 - [ ] Final review: run `/code-review` at high effort over everything since `main`, fix what's real.
 
 ## Done
