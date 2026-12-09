@@ -117,7 +117,7 @@ export default function RaceTrack({ horses, planInput, elapsedMsAtMount, yourHor
       </div>
 
       <div className="h-24 overflow-hidden flex flex-col items-center">
-        {heard.length === 0 && <p className="text-emerald-300 text-sm">Under starter&apos;s orders...</p>}
+        {heard.length === 0 && <p className="text-emerald-300 text-sm">Under starter&apos;s orders…</p>}
         {heard.map((l, i) => (
           <p
             key={`${l.time}-${l.text}`}

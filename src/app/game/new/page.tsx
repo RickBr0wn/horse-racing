@@ -15,7 +15,7 @@ export default function NewGamePage() {
             ← Back
           </Link>
           <h1 className="mt-4 text-2xl font-bold text-white">Create a Game</h1>
-          <p className="mt-1 text-sm text-emerald-300">Set up tonight&apos;s race night</p>
+          <p className="mt-1 text-sm text-emerald-300">Set up tonight&apos;s Race Night</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8">
@@ -28,7 +28,7 @@ export default function NewGamePage() {
 
             <div>
               <label htmlFor="raceCount" className="block text-sm font-medium text-gray-700 mb-1">
-                Number of races
+                Number of Races
               </label>
               <input
                 id="raceCount"
@@ -45,7 +45,7 @@ export default function NewGamePage() {
 
             <div>
               <label htmlFor="startingMoney" className="block text-sm font-medium text-gray-700 mb-1">
-                Starting balance (£)
+                Starting Balance (£)
               </label>
               <input
                 id="startingMoney"
@@ -57,7 +57,7 @@ export default function NewGamePage() {
                 required
                 className="w-full min-h-11 px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
               />
-              <p className="mt-1 text-xs text-gray-600">Each player starts with this amount</p>
+              <p className="mt-1 text-xs text-gray-600">Every Player starts with this much</p>
             </div>
 
             {/* The whole row is the tap target, not just the small box */}
@@ -71,8 +71,8 @@ export default function NewGamePage() {
                 className="w-5 h-5 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
               />
               <span>
-                <span className="block text-sm font-medium text-gray-700">Enable bailout</span>
-                <span id="bailoutHint" className="block text-xs text-gray-600">Players who go bust get £50 to continue</span>
+                <span className="block text-sm font-medium text-gray-700">Bailout</span>
+                <span id="bailoutHint" className="block text-xs text-gray-600">Anyone left under £10 after a Race gets £50 to keep betting</span>
               </span>
             </label>
 
@@ -81,7 +81,7 @@ export default function NewGamePage() {
               disabled={isPending}
               className="w-full min-h-11 py-2.5 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-60 text-emerald-950 text-sm font-bold rounded-lg transition-colors cursor-pointer"
             >
-              {isPending ? "Creating..." : "Create Game"}
+              {isPending ? "Creating…" : "Create Game"}
             </button>
           </form>
         </div>

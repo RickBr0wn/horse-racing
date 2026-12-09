@@ -33,16 +33,16 @@ const channel = (code: string) => `game-${code}`
 
 export async function startGameAction(gameId: string): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
 
   const game = await prisma.game.findUnique({ where: { id: gameId } })
-  if (!game) return "Game not found."
-  if (game.hostId !== user.id) return "Only the host can start the game."
-  if (game.status !== "LOBBY") return "Game has already started."
+  if (!game) return "We can't find that Game."
+  if (game.hostId !== user.id) return "Only the Host can start the Game."
+  if (game.status !== "LOBBY") return "The Game has already started."
 
   const playerCount = await prisma.gamePlayer.count({ where: { gameId } })
   const minPlayers = process.env.NEXT_PUBLIC_SOLO_START === "true" ? 1 : 2
-  if (playerCount < minPlayers) return "You need at least 2 players to start."
+  if (playerCount < minPlayers) return "You need at least 2 Players to start."
 
   const started = await prisma.game.updateMany({ where: { id: gameId, status: "LOBBY" }, data: { status: "ACTIVE" } })
   if (started.count === 0) return null
@@ -52,17 +52,17 @@ export async function startGameAction(gameId: string): Promise<string | null> {
 
 export async function openBettingAction(gameId: string): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
 
   const game = await prisma.game.findUnique({ where: { id: gameId } })
-  if (!game) return "Game not found."
-  if (game.hostId !== user.id) return "Only the host can open betting."
-  if (game.status !== "ACTIVE") return "Game is not active."
+  if (!game) return "We can't find that Game."
+  if (game.hostId !== user.id) return "Only the Host can open betting."
+  if (game.status !== "ACTIVE") return "This Game isn't running."
 
   const existingRaces = await prisma.race.findMany({ where: { gameId }, orderBy: { raceNumber: "asc" } })
-  if (existingRaces.some((r) => r.status !== "COMPLETE")) return "A race is already in progress."
+  if (existingRaces.some((r) => r.status !== "COMPLETE")) return "A Race is already under way."
   const raceNumber = existingRaces.length + 1
-  if (raceNumber > game.raceCount) return "All races have been run."
+  if (raceNumber > game.raceCount) return "All the Races have been run."
 
   const stable = await ensureStable(gameId)
   const simulation = simulateStableRace(stable, stableHistory(existingRaces))
@@ -112,22 +112,22 @@ async function recordBet(
   bet: { horseId: string; stake: number; passed: boolean },
 ): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
 
   const race = await prisma.race.findUnique({ where: { id: raceId }, include: { game: true } })
-  if (!race) return "Race not found."
-  if (race.status !== "BETTING_OPEN") return "Betting is not open."
+  if (!race) return "That Race doesn't exist."
+  if (race.status !== "BETTING_OPEN") return "Betting isn't open."
 
   const gamePlayer = await prisma.gamePlayer.findUnique({
     where: { gameId_userId: { gameId: race.gameId, userId: user.id } },
   })
-  if (!gamePlayer) return "You are not in this game."
+  if (!gamePlayer) return "You're not in this Game."
 
   if (!bet.passed) {
     const horse = (race.horses as unknown as RaceSimulation).horses.find((h) => h.id === bet.horseId)
-    if (!horse) return "Invalid horse selection."
-    if (!Number.isInteger(bet.stake) || bet.stake < MIN_STAKE) return "Minimum bet is £10."
-    if (bet.stake > gamePlayer.balance) return "Insufficient balance."
+    if (!horse) return "That horse isn't running in this Race."
+    if (!Number.isInteger(bet.stake) || bet.stake < MIN_STAKE) return "The minimum Stake is £10."
+    if (bet.stake > gamePlayer.balance) return "That's more than your Balance."
   }
 
   let createdId: string
@@ -135,7 +135,7 @@ async function recordBet(
     const created = await prisma.bet.create({ data: { raceId, gamePlayerId: gamePlayer.id, ...bet } })
     createdId = created.id
   } catch (err) {
-    if (isDuplicate(err)) return bet.passed ? "You have already acted on this race." : "You have already placed a bet."
+    if (isDuplicate(err)) return bet.passed ? "You've already bet or passed on this Race." : "You've already placed a Bet."
     throw err
   }
 
@@ -143,7 +143,7 @@ async function recordBet(
   const after = await prisma.race.findUnique({ where: { id: raceId }, select: { status: true } })
   if (after?.status !== "BETTING_OPEN") {
     await prisma.bet.delete({ where: { id: createdId } })
-    return "Betting has closed."
+    return "Too late: betting has closed."
   }
 
   await pusher.trigger(channel(race.game.code), "bet-placed", { gamePlayerId: gamePlayer.id })
@@ -166,52 +166,52 @@ export async function passBetAction(raceId: string) {
 // The status filter makes the check and the change one database operation.
 export async function changeBetAction(raceId: string, horseId: string, stake: number): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
   const race = await prisma.race.findUnique({ where: { id: raceId } })
-  if (!race) return "Race not found."
+  if (!race) return "That Race doesn't exist."
   const gamePlayer = await prisma.gamePlayer.findUnique({
     where: { gameId_userId: { gameId: race.gameId, userId: user.id } },
   })
-  if (!gamePlayer) return "You are not in this game."
+  if (!gamePlayer) return "You're not in this Game."
   const horse = (race.horses as unknown as RaceSimulation).horses.find((h) => h.id === horseId)
-  if (!horse) return "Invalid horse selection."
-  if (!Number.isInteger(stake) || stake < MIN_STAKE) return "Minimum bet is £10."
-  if (stake > gamePlayer.balance) return "Insufficient balance."
+  if (!horse) return "That horse isn't running in this Race."
+  if (!Number.isInteger(stake) || stake < MIN_STAKE) return "The minimum Stake is £10."
+  if (stake > gamePlayer.balance) return "That's more than your Balance."
 
   const changed = await prisma.bet.updateMany({
     where: { raceId, gamePlayerId: gamePlayer.id, race: { status: "BETTING_OPEN" } },
     data: { horseId, stake, passed: false },
   })
-  return changed.count === 0 ? "Betting has closed." : null
+  return changed.count === 0 ? "Too late: betting has closed." : null
 }
 
 // Withdraw a Bet or Pass. The Player's tick disappears and they can act again.
 export async function cancelBetAction(raceId: string): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
   const race = await prisma.race.findUnique({ where: { id: raceId }, include: { game: true } })
-  if (!race) return "Race not found."
+  if (!race) return "That Race doesn't exist."
   const gamePlayer = await prisma.gamePlayer.findUnique({
     where: { gameId_userId: { gameId: race.gameId, userId: user.id } },
   })
-  if (!gamePlayer) return "You are not in this game."
+  if (!gamePlayer) return "You're not in this Game."
 
   const removed = await prisma.bet.deleteMany({
     where: { raceId, gamePlayerId: gamePlayer.id, race: { status: "BETTING_OPEN" } },
   })
-  if (removed.count === 0) return "Betting has closed."
+  if (removed.count === 0) return "Too late: betting has closed."
   await pusher.trigger(channel(race.game.code), "bet-cancelled", { gamePlayerId: gamePlayer.id })
   return null
 }
 
 export async function closeBettingAction(raceId: string): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
 
   const race = await prisma.race.findUnique({ where: { id: raceId }, include: { game: true } })
-  if (!race) return "Race not found."
-  if (race.game.hostId !== user.id) return "Only the host can close betting."
-  if (race.status !== "BETTING_OPEN") return "Betting is not open."
+  if (!race) return "That Race doesn't exist."
+  if (race.game.hostId !== user.id) return "Only the Host can close betting."
+  if (race.status !== "BETTING_OPEN") return "Betting isn't open."
 
   await doCloseBetting(raceId, race.game.code)
   return null
@@ -219,11 +219,11 @@ export async function closeBettingAction(raceId: string): Promise<string | null>
 
 export async function startRaceAction(raceId: string): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
 
   const race = await prisma.race.findUnique({ where: { id: raceId }, include: { game: true } })
-  if (!race) return "Race not found."
-  if (race.game.hostId !== user.id) return "Only the host can start the race."
+  if (!race) return "That Race doesn't exist."
+  if (race.game.hostId !== user.id) return "Only the Host can start the Race."
 
   const started = await prisma.race.updateMany({
     where: { id: raceId, status: "BETTING_CLOSED" },
@@ -242,14 +242,14 @@ export async function startRaceAction(raceId: string): Promise<string | null> {
 // Returns "not-yet" if the server's clock says the Race is still running.
 export async function completeRaceAction(raceId: string): Promise<string | null> {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
 
   const check = await prisma.race.findUnique({ where: { id: raceId }, select: { gameId: true } })
-  if (!check) return "Race not found."
+  if (!check) return "That Race doesn't exist."
   const member = await prisma.gamePlayer.findUnique({
     where: { gameId_userId: { gameId: check.gameId, userId: user.id } },
   })
-  if (!member) return "You are not in this game."
+  if (!member) return "You're not in this Game."
   // Same clock check as the TV: a screen can't settle a Race before it's run
   return (await finishRaceAction(raceId)) === "not-yet" ? "not-yet" : null
 }
@@ -371,11 +371,11 @@ async function settleRace(raceId: string): Promise<"settled" | "busy" | "already
 // Returns the Game, or an error message for the Host to see
 async function hostOfCompleteGame(gameId: string) {
   const user = await getCurrentUser()
-  if (!user) return "You must be signed in."
+  if (!user) return "Sign in first."
   const game = await prisma.game.findUnique({ where: { id: gameId }, include: { players: { include: { user: true } } } })
-  if (!game) return "Game not found."
-  if (game.hostId !== user.id) return "Only the host can do that."
-  if (game.status !== "COMPLETE") return "The game isn't over yet."
+  if (!game) return "We can't find that Game."
+  if (game.hostId !== user.id) return "Only the Host can do that."
+  if (game.status !== "COMPLETE") return "The Game isn't over yet."
   return game
 }
 

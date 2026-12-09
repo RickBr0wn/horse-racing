@@ -105,7 +105,7 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
         <div className="grid grid-cols-3 gap-3 text-center">
           {[
             { label: "Races", value: game.raceCount },
-            { label: "Starting balance", value: formatMoney(game.startingMoney) },
+            { label: "Starting Balance", value: formatMoney(game.startingMoney) },
             { label: "Bailout", value: game.bailoutEnabled ? "On" : "Off" },
           ].map(({ label, value }) => (
             <div key={label} className="bg-white/10 rounded-xl p-3">
@@ -157,7 +157,7 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
           </ul>
           {players.length < (process.env.NEXT_PUBLIC_SOLO_START === 'true' ? 1 : 2) && (
             <p className="mt-4 text-emerald-400 text-xs text-center">
-              Share the code to invite more players.
+              Share the code to invite more Players.
             </p>
           )}
         </div>
@@ -175,14 +175,14 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
               disabled={starting || players.length < (process.env.NEXT_PUBLIC_SOLO_START === 'true' ? 1 : 2)}
               className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
             >
-              {starting ? "Starting..." : "Start Race Night 🏇"}
+              {starting ? "Starting…" : "Start Race Night 🏇"}
             </button>
           </div>
         )}
 
         {!isHost && (
           <p className="text-center text-emerald-400 text-sm">
-            Waiting for the host to start the race night...
+            Waiting for the Host to start Race Night…
           </p>
         )}
       </div>

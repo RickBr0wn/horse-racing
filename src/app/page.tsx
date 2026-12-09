@@ -7,7 +7,7 @@ export default async function HomePage() {
   try {
     session = await auth()
   } catch {
-    // stale or invalid session cookie — treat as logged out
+    // stale or invalid session cookie: treat as logged out
   }
 
   if (session) redirect("/lobby")

@@ -164,11 +164,11 @@ export default function ResultsPanel({
           disabled={revealing || !gameComplete}
           className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
         >
-          {revealing ? "Drumroll..." : "Reveal the winner 🏆"}
+          {revealing ? "Drumroll…" : "Reveal the winner 🏆"}
         </button>
       )}
       {isLastRace && !isHost && (
-        <p className="text-center text-amber-300 text-sm">That was the final race. Waiting for the host to reveal the winner...</p>
+        <p className="text-center text-amber-300 text-sm">That was the last Race. Waiting for the Host to reveal the winner…</p>
       )}
 
       {/* Host: next race or done */}
@@ -178,13 +178,13 @@ export default function ResultsPanel({
           disabled={openingNextRace}
           className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
         >
-          {openingNextRace ? "Opening..." : `Open Betting: Race ${raceNumber + 1}`}
+          {openingNextRace ? "Opening…" : `Open Betting: Race ${raceNumber + 1}`}
         </button>
       )}
 
       {!isHost && !isLastRace && (
         <p className="text-center text-emerald-400 text-sm">
-          Waiting for the host to open the next race...
+          Waiting for the Host to open the next Race…
         </p>
       )}
     </div>

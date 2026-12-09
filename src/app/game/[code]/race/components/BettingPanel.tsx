@@ -70,7 +70,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
           </p>
           </>
         )}
-        <p className="text-emerald-400 text-xs">Waiting for all players... You can change your mind until betting closes.</p>
+        <p className="text-emerald-400 text-xs">Waiting for everyone else. You can change your mind until betting closes.</p>
         {error && <p className="text-sm text-red-300">{error}</p>}
         <div className="flex gap-2 justify-center">
           <button
@@ -85,7 +85,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
             disabled={submitting}
             className="min-h-11 px-5 py-2 bg-white/10 hover:bg-white/20 disabled:opacity-40 text-white text-sm rounded-xl transition-colors"
           >
-            {submitting ? "..." : myBet.passed ? "Undo Pass" : "Cancel Bet"}
+            {submitting ? "…" : myBet.passed ? "Undo Pass" : "Cancel Bet"}
           </button>
         </div>
       </div>
@@ -204,7 +204,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
             disabled={!canBet || submitting}
             className="flex-1 min-h-11 py-2.5 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors"
           >
-            {submitting ? "Saving..." : myBet ? "Save changes" : "Place Bet"}
+            {submitting ? "Saving…" : myBet ? "Save changes" : "Place Bet"}
           </button>
           {myBet ? (
             <button
