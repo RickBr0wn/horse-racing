@@ -1,0 +1,86 @@
+{
+  "canvas": {
+    "run": {
+      "width": 640,
+      "height": 512
+    },
+    "portrait": {
+      "width": 384,
+      "height": 384
+    }
+  },
+  "horses": [
+    {
+      "slug": "christmas-cracker",
+      "run": "/art/stable/christmas-cracker-run.webp",
+      "portrait": "/art/stable/christmas-cracker-portrait.webp",
+      "cloth": "/art/stable/christmas-cracker-cloth.webp"
+    },
+    {
+      "slug": "copper-kettle",
+      "run": "/art/stable/copper-kettle-run.webp",
+      "portrait": "/art/stable/copper-kettle-portrait.webp",
+      "cloth": "/art/stable/copper-kettle-cloth.webp"
+    },
+    {
+      "slug": "gallop-poll",
+      "run": "/art/stable/gallop-poll-run.webp",
+      "portrait": "/art/stable/gallop-poll-portrait.webp",
+      "cloth": "/art/stable/gallop-poll-cloth.webp"
+    },
+    {
+      "slug": "hay-there",
+      "run": "/art/stable/hay-there-run.webp",
+      "portrait": "/art/stable/hay-there-portrait.webp",
+      "cloth": "/art/stable/hay-there-cloth.webp"
+    },
+    {
+      "slug": "iron-duke",
+      "run": "/art/stable/iron-duke-run.webp",
+      "portrait": "/art/stable/iron-duke-portrait.webp",
+      "cloth": "/art/stable/iron-duke-cloth.webp"
+    },
+    {
+      "slug": "lady-fortune",
+      "run": "/art/stable/lady-fortune-run.webp",
+      "portrait": "/art/stable/lady-fortune-portrait.webp",
+      "cloth": "/art/stable/lady-fortune-cloth.webp"
+    },
+    {
+      "slug": "mane-attraction",
+      "run": "/art/stable/mane-attraction-run.webp",
+      "portrait": "/art/stable/mane-attraction-portrait.webp",
+      "cloth": "/art/stable/mane-attraction-cloth.webp"
+    },
+    {
+      "slug": "midnight-thunder",
+      "run": "/art/stable/midnight-thunder-run.webp",
+      "portrait": "/art/stable/midnight-thunder-portrait.webp",
+      "cloth": "/art/stable/midnight-thunder-cloth.webp"
+    },
+    {
+      "slug": "mince-pie-runner",
+      "run": "/art/stable/mince-pie-runner-run.webp",
+      "portrait": "/art/stable/mince-pie-runner-portrait.webp",
+      "cloth": "/art/stable/mince-pie-runner-cloth.webp"
+    },
+    {
+      "slug": "mulled-wine",
+      "run": "/art/stable/mulled-wine-run.webp",
+      "portrait": "/art/stable/mulled-wine-portrait.webp",
+      "cloth": "/art/stable/mulled-wine-cloth.webp"
+    },
+    {
+      "slug": "neigh-sayer",
+      "run": "/art/stable/neigh-sayer-run.webp",
+      "portrait": "/art/stable/neigh-sayer-portrait.webp",
+      "cloth": "/art/stable/neigh-sayer-cloth.webp"
+    },
+    {
+      "slug": "silver-arrow",
+      "run": "/art/stable/silver-arrow-run.webp",
+      "portrait": "/art/stable/silver-arrow-portrait.webp",
+      "cloth": "/art/stable/silver-arrow-cloth.webp"
+    }
+  ]
+}
