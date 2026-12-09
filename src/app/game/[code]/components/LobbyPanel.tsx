@@ -1,5 +1,7 @@
 "use client"
 
+import Link from "next/link"
+import { signOutAction } from "@/app/auth/actions"
 import { useEffect, useState } from "react"
 import { getPusherClient } from "@/lib/pusher-client"
 import { startGameAction } from "../actions"
@@ -53,7 +55,7 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
   async function handleStart() {
     setStarting(true)
     setError(null)
-    const err = await startGameAction(game.id, game.code)
+    const err = await startGameAction(game.id)
     if (err) {
       setError(err)
       setStarting(false)
@@ -70,12 +72,14 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
     <main className="min-h-screen bg-emerald-950 px-4 py-10">
       <div className="max-w-md mx-auto space-y-6">
         <div className="flex justify-between items-center">
-          <a href="/lobby" className="text-emerald-400 hover:text-emerald-300 text-sm transition-colors">
+          <Link href="/lobby" className="text-emerald-400 hover:text-emerald-300 text-sm transition-colors">
             ← Lobby
-          </a>
-          <a href="/api/auth/signout" className="text-emerald-500 hover:text-emerald-400 text-sm transition-colors">
-            Sign out
-          </a>
+          </Link>
+          <form action={signOutAction}>
+            <button type="submit" className="text-emerald-500 hover:text-emerald-400 text-sm transition-colors">
+              Sign out
+            </button>
+          </form>
         </div>
 
         <div className="text-center">

@@ -17,10 +17,9 @@ type Props = {
   horses: HorsePublic[]
   playerBalance: number
   hasBet: boolean
-  code: string
 }
 
-export default function BettingPanel({ raceId, horses, playerBalance, hasBet, code }: Props) {
+export default function BettingPanel({ raceId, horses, playerBalance, hasBet }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [stakeInput, setStakeInput] = useState("10")
   const [submitting, setSubmitting] = useState(false)
@@ -42,14 +41,14 @@ export default function BettingPanel({ raceId, horses, playerBalance, hasBet, co
     if (isNaN(stake) || stake < 1000) { setError("Minimum bet is £10."); return }
     setSubmitting(true)
     setError(null)
-    const err = await placeBetAction(raceId, selectedId, stake, code)
+    const err = await placeBetAction(raceId, selectedId, stake)
     if (err) { setError(err); setSubmitting(false) }
   }
 
   async function handlePass() {
     setSubmitting(true)
     setError(null)
-    const err = await passBetAction(raceId, code)
+    const err = await passBetAction(raceId)
     if (err) { setError(err); setSubmitting(false) }
   }
 

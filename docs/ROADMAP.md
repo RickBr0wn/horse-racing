@@ -8,8 +8,8 @@ Sizes: **S** = one evening, **M** = a few sessions, **L** = a week or more. Each
 | # | Milestone | Size | Depends on | Status |
 |---|---|---|---|---|
 | 0 | Race engine v2 (scripts, chase cam, slow-mo) | L | | ✅ Done (#4 prototype, #5) |
-| 1 | Make the core loop solid | M | | ⬜ Next |
-| 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | ⬜ |
+| 1 | Make the core loop solid | M | | 🟡 In review (#7) |
+| 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | ⬜ Next |
 | 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ |
 | 4 | Design the Stable and stats (decide, then simulate) | M | 3 | ⬜ |
 | 5 | Build the Stable and stats engine | L | 4 | ⬜ |
@@ -24,12 +24,12 @@ Milestones 1 to 3 give us a **complete, playable game** with today's horses. Eve
 ## 1. Make the core loop solid (M)
 Bugs found in the project review. These would bite during a real game.
 
-- [ ] Refreshing after a result loses it: the race page only loads unfinished Races, so everyone drops back to "waiting". The Host button also always says "Race 1", and after the final Race it errors.
-- [ ] Double-tap duplicates: nothing in the database stops two Bets per Player per Race, or two Races with the same number. Add unique constraints and atomic status changes.
-- [ ] `completeRaceAction` doesn't check the caller is in the Game.
-- [ ] Bailout gap: a Player left below the £10 minimum (but above £0) is stuck for the rest of the night.
-- [ ] Outsider odds include 33/1, but CONTEXT.md says 10/1 to 25/1. Fix one of them.
-- [ ] Clear the remaining lint errors.
+- [x] Refreshing after a result loses it: the race page only loads unfinished Races, so everyone drops back to "waiting". The Host button also always says "Race 1", and after the final Race it errors.
+- [x] Double-tap duplicates: nothing in the database stops two Bets per Player per Race, or two Races with the same number. Add unique constraints and atomic status changes.
+- [x] `completeRaceAction` doesn't check the caller is in the Game.
+- [x] Bailout gap: a Player left below the £10 minimum (but above £0) is stuck for the rest of the night. Bailout now triggers below the minimum Stake, for every Player.
+- [x] Outsider odds include 33/1, but CONTEXT.md says 10/1 to 25/1. Code now follows the spec.
+- [x] Clear the remaining lint errors.
 
 **Done when:** a full night can be played with refreshes and double-taps and nothing breaks.
 

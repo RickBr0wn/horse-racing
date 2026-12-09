@@ -4,6 +4,8 @@ import { redirect, notFound } from "next/navigation"
 import RaceRoom from "./components/RaceRoom"
 import type { RaceSimulation } from "@/lib/race/types"
 import { planInputFrom, type RacePlanInput } from "@/lib/race/race-plan"
+import { summariseRace, toPublicHorse, type PublicHorse } from "@/lib/race/settlement"
+import type { ResultData } from "./components/RaceRoom"
 import type { BetHistoryEntry } from "./components/BettingHistory"
 
 type Props = { params: Promise<{ code: string }> }
@@ -36,12 +38,12 @@ export default async function RacePage({ params }: Props) {
     balance: p.balance,
   }))
 
+  // The latest Race, finished or not, so a refresh after a result shows that result
   const currentRace = await prisma.race.findFirst({
-    where: { gameId: game.id, status: { not: "COMPLETE" } },
+    where: { gameId: game.id },
     orderBy: { raceNumber: "desc" },
   })
 
-  type HorsePublic = { id: string; name: string; colour: string; odds: string; decimalOdds: number }
   type BetSummary = {
     gamePlayerId: string
     playerName: string
@@ -52,16 +54,15 @@ export default async function RacePage({ params }: Props) {
     passed: boolean
   }
 
-  let initialRace: { id: string; raceNumber: number; status: string; horses: HorsePublic[] } | null = null
+  let initialRace: { id: string; raceNumber: number; status: string; horses: PublicHorse[] } | null = null
   let initialBettedIds: string[] = []
   let initialBetSummaries: BetSummary[] | null = null
   let initialRunningRace: { plan: RacePlanInput; elapsedMs: number } | null = null
+  let initialResult: ResultData | null = null
 
   if (currentRace) {
     const simulation = currentRace.horses as unknown as RaceSimulation
-    const publicHorses: HorsePublic[] = simulation.horses.map(
-      ({ finishPosition: _fp, ...rest }) => rest
-    )
+    const publicHorses = simulation.horses.map(toPublicHorse)
 
     initialRace = {
       id: currentRace.id,
@@ -99,6 +100,22 @@ export default async function RacePage({ params }: Props) {
         }
       })
     }
+
+    if (currentRace.status === "COMPLETE") {
+      initialResult = {
+        ...summariseRace(simulation, bets.map((bet) => ({
+          gamePlayerId: bet.gamePlayerId,
+          playerName: bet.player.user.name,
+          horseId: bet.horseId,
+          stake: bet.stake,
+          passed: bet.passed,
+          winPayout: bet.winPayout ?? 0,
+          placePayout: bet.placePayout ?? 0,
+        }))),
+        updatedBalances: Object.fromEntries(game.players.map((p) => [p.id, p.balance])),
+        bailedOut: [],
+      }
+    }
   }
 
   const completedRaces = await prisma.race.findMany({
@@ -135,6 +152,7 @@ export default async function RacePage({ params }: Props) {
       initialBetSummaries={initialBetSummaries}
       initialBettingHistory={initialBettingHistory}
       initialRunningRace={initialRunningRace}
+      initialResult={initialResult}
     />
   )
 }

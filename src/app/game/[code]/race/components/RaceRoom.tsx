@@ -10,6 +10,7 @@ import RaceTrack from "./RaceTrack"
 import ResultsPanel from "./ResultsPanel"
 import BettingHistory, { type BetHistoryEntry } from "./BettingHistory"
 import type { RacePlanInput } from "@/lib/race/race-plan"
+import type { HorseFinish, ResultSummary } from "@/lib/race/settlement"
 
 type HorsePublic = { id: string; name: string; colour: string; odds: string; decimalOdds: number }
 type BetSummary = {
@@ -19,15 +20,11 @@ type BetSummary = {
 type RaceData = { id: string; raceNumber: number; status: string; horses: HorsePublic[] }
 type Player = { id: string; userId: string; name: string; balance: number }
 type RunningRace = { plan: RacePlanInput; elapsedMs: number }
-type HorseFinish = { position: number; horseId: string; horseName: string; colour: string }
-type ResultSummary = {
-  gamePlayerId: string; playerName: string; horseId: string; horseName: string
-  finishPosition: number; stake: number; winPayout: number; placePayout: number; passed: boolean
-}
-type ResultData = {
+export type ResultData = {
   finishOrderHorses: HorseFinish[]
   results: ResultSummary[]
   updatedBalances: Record<string, number>
+  bailedOut: string[] // gamePlayerIds topped up after this Race
 }
 
 type Phase = "waiting" | "betting-open" | "betting-closed" | "racing" | "results"
@@ -42,24 +39,26 @@ type Props = {
   initialBetSummaries: BetSummary[] | null
   initialBettingHistory: BetHistoryEntry[]
   initialRunningRace: RunningRace | null
+  initialResult: ResultData | null
 }
 
 export default function RaceRoom({
   game, currentPlayer, players: initialPlayers, isHost,
-  initialRace, initialBettedIds, initialBetSummaries, initialBettingHistory, initialRunningRace,
+  initialRace, initialBettedIds, initialBetSummaries, initialBettingHistory, initialRunningRace, initialResult,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => {
     if (!initialRace) return "waiting"
     if (initialRace.status === "BETTING_OPEN") return "betting-open"
     if (initialRace.status === "BETTING_CLOSED") return "betting-closed"
     if (initialRace.status === "RACING") return "racing"
+    if (initialRace.status === "COMPLETE" && initialResult) return "results"
     return "waiting"
   })
   const [race, setRace] = useState<RaceData | null>(initialRace)
   const [bettedIds, setBettedIds] = useState<Set<string>>(new Set(initialBettedIds))
   const [betSummaries, setBetSummaries] = useState<BetSummary[] | null>(initialBetSummaries)
   const [runningRace, setRunningRace] = useState<RunningRace | null>(initialRunningRace)
-  const [resultData, setResultData] = useState<ResultData | null>(null)
+  const [resultData, setResultData] = useState<ResultData | null>(initialResult)
   const [players, setPlayers] = useState<Player[]>(initialPlayers)
   const [myBalance, setMyBalance] = useState(currentPlayer.balance)
   const [bettingHistory, setBettingHistory] = useState<BetHistoryEntry[]>(initialBettingHistory)
@@ -135,7 +134,7 @@ export default function RaceRoom({
   async function handleOpenBetting() {
     setOpeningBetting(true)
     setActionError(null)
-    const err = await openBettingAction(game.id, game.code)
+    const err = await openBettingAction(game.id)
     if (err) { setActionError(err); setOpeningBetting(false) }
   }
 
@@ -143,7 +142,7 @@ export default function RaceRoom({
     if (!race) return
     setClosingBetting(true)
     setActionError(null)
-    const err = await closeBettingAction(race.id, game.code)
+    const err = await closeBettingAction(race.id)
     if (err) { setActionError(err); setClosingBetting(false) }
   }
 
@@ -151,13 +150,13 @@ export default function RaceRoom({
     if (!race) return
     setStartingRace(true)
     setActionError(null)
-    const err = await startRaceAction(race.id, game.code)
+    const err = await startRaceAction(race.id)
     if (err) { setActionError(err); setStartingRace(false) }
   }
 
   async function handleRaceComplete() {
     if (!race) return
-    await completeRaceAction(race.id, game.code)
+    await completeRaceAction(race.id)
   }
 
   const raceLabel = race
@@ -228,7 +227,6 @@ export default function RaceRoom({
               horses={race.horses}
               playerBalance={myBalance}
               hasBet={bettedIds.has(currentPlayer.id)}
-              code={game.code}
             />
 
             <PlayerBetStatus
@@ -345,6 +343,7 @@ export default function RaceRoom({
             finishOrderHorses={resultData.finishOrderHorses}
             results={resultData.results}
             updatedBalances={resultData.updatedBalances}
+            bailedOut={resultData.bailedOut ?? []}
             players={players}
             currentPlayerId={currentPlayer.id}
             isHost={isHost}

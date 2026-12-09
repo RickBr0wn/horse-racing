@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/format"
+import { BAILOUT_AMOUNT } from "@/lib/race/settlement"
 
 type HorseFinish = { position: number; horseId: string; horseName: string; colour: string }
 type ResultSummary = {
@@ -13,6 +14,7 @@ type Props = {
   finishOrderHorses: HorseFinish[]
   results: ResultSummary[]
   updatedBalances: Record<string, number>
+  bailedOut: string[]
   players: Player[]
   currentPlayerId: string
   isHost: boolean
@@ -25,7 +27,7 @@ function ordinal(n: number) {
 }
 
 export default function ResultsPanel({
-  raceNumber, raceCount, finishOrderHorses, results, updatedBalances,
+  raceNumber, raceCount, finishOrderHorses, results, updatedBalances, bailedOut,
   players, currentPlayerId, isHost, onOpenNextRace, openingNextRace,
 }: Props) {
   const myResult = results.find((r) => r.gamePlayerId === currentPlayerId)
@@ -40,9 +42,10 @@ export default function ResultsPanel({
   })
 
   function getChange(playerId: string) {
+    const bailout = bailedOut.includes(playerId) ? BAILOUT_AMOUNT : 0
     const r = results.find((res) => res.gamePlayerId === playerId)
-    if (!r || r.passed) return 0
-    return r.winPayout + r.placePayout - r.stake
+    if (!r || r.passed) return bailout
+    return r.winPayout + r.placePayout - r.stake + bailout
   }
 
   const isLastRace = raceNumber >= raceCount
@@ -111,6 +114,12 @@ export default function ResultsPanel({
             </>
           )}
         </div>
+      )}
+
+      {bailedOut.includes(currentPlayerId) && (
+        <p className="text-sm text-amber-200 bg-amber-400/10 border border-amber-400/30 rounded-xl px-4 py-3 text-center">
+          Bailout! {formatMoney(BAILOUT_AMOUNT)} added so you can keep betting.
+        </p>
       )}
 
       {/* Leaderboard */}
