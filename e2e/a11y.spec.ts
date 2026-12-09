@@ -83,9 +83,15 @@ test("every screen meets WCAG 2.2 AA and has thumb-sized tap targets", async ({ 
   const dialog = sam.getByRole("dialog")
   // The card flips from the keyboard, and its words are readable, not hidden in a label
   await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused()
-  await dialog.getByRole("button", { name: /^Show .+'s stats$/ }).focus()
+  await dialog.getByRole("button", { name: /^See .+'s stats$/ }).focus()
   await sam.keyboard.press("Enter")
   await expect(dialog.getByText("Tipster says:")).toBeVisible()
+  // Focus follows the flip instead of falling out of the card
+  await expect(dialog.getByRole("button", { name: /^Flip back to / })).toBeFocused()
+  // Tab stays inside the dialog: from the last control it wraps to the first
+  await dialog.getByRole("button", { name: /^Back .+ at (\d+ to \d+|evens)$/ }).focus()
+  await sam.keyboard.press("Tab")
+  await expect(dialog.getByRole("button", { name: /^Flip back to / })).toBeFocused()
   await audit(sam, "horse card back", findings)
   await sam.screenshot({ path: "test-results/a11y-card-back.png" })
   await sam.keyboard.press("Escape")

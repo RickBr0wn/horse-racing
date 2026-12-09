@@ -14,11 +14,12 @@ type Props = {
 // The Leaderboard, available at any time from the header
 export default function LeaderboardOverlay({ players, lastChange, currentPlayerId, onClose }: Props) {
   const standings = finalStandings(players)
-  const closeRef = useDialog(onClose)
+  const { dialogRef, closeRef } = useDialog(onClose)
   return (
     <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
       <div
         className="w-full max-w-md bg-emerald-950 border border-white/10 rounded-2xl p-5 space-y-3 shadow-2xl"
+        ref={dialogRef}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

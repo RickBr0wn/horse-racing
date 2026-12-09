@@ -3,7 +3,7 @@
 // horse is, the back is how today suits them. Rendered inside BettingPanel,
 // a client component, so it runs on the client without its own directive.
 /* eslint-disable @next/next/no-img-element -- pre-sized WebP from `pnpm art` */
-import { useId, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { artFor, castMember } from "@/lib/race/cast"
 import { STYLE_ICON, conditionsLine, describeHorse, tipFor, type Fit } from "@/lib/race/card"
 import type { PublicHorse } from "@/lib/race/settlement"
@@ -27,7 +27,20 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
   const [flipped, setFlipped] = useState(false)
   const still = useReducedMotion()
   const titleId = useId()
-  const closeRef = useDialog(onClose)
+  const { dialogRef, closeRef } = useDialog(onClose)
+
+  // Flipping makes the face that held focus inert, which would drop focus to
+  // the page. Hand it to the same button on the face now showing.
+  const frontFlipRef = useRef<HTMLButtonElement>(null)
+  const backFlipRef = useRef<HTMLButtonElement>(null)
+  const firstRender = useRef(true)
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return }
+    const flipButton = flipped ? backFlipRef.current : frontFlipRef.current
+    // Browsers differ: focus may drop to <body> or stay stuck on the inert button
+    const active = document.activeElement
+    if (!active || active === document.body || active.closest("[inert]")) flipButton?.focus()
+  }, [flipped])
 
   const card = describeHorse(horse, conditions)
   const art = artFor(horse.name)
@@ -38,6 +51,7 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center bg-black/60" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -85,9 +99,9 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
                 </span>
               )}
               {joke && <span className="block mt-3 text-xl leading-snug italic text-stone-700">&ldquo;{joke}&rdquo;</span>}
-              <button type="button" className="block mx-auto mt-auto min-h-11 px-4 text-center text-base text-stone-600 underline underline-offset-4">
-                <span className="sr-only">Show {horse.name}&apos;s stats</span>
-                <span aria-hidden>Tap the card to see the stats</span>
+              {/* The words you see are the button's name, so voice control can say them */}
+              <button ref={frontFlipRef} type="button" className="block mx-auto mt-auto min-h-11 px-4 text-center text-base text-stone-600 underline underline-offset-4">
+                See {horse.name}&apos;s stats
               </button>
             </span>
 
@@ -111,9 +125,8 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
               ) : (
                 <span className="block mt-4 text-lg text-stone-600">No stats for this one.</span>
               )}
-              <button type="button" className="block mx-auto mt-3 min-h-11 px-4 text-center text-base text-stone-600 underline underline-offset-4">
-                <span className="sr-only">Show {horse.name}&apos;s card front</span>
-                <span aria-hidden>Tap to flip back</span>
+              <button ref={backFlipRef} type="button" className="block mx-auto mt-3 min-h-11 px-4 text-center text-base text-stone-600 underline underline-offset-4">
+                Flip back to {horse.name}
               </button>
             </span>
           </span>

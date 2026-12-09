@@ -24,7 +24,7 @@ test("open a card, back the horse, then change and cancel the Bet", async ({ bro
   await player.screenshot({ path: `test-results/card-front-${info.project.name}.png` })
 
   // Flip to the stats and back again
-  await dialog.getByRole("button", { name: `Show ${horseName}'s stats` }).click()
+  await dialog.getByRole("button", { name: `See ${horseName}'s stats` }).click()
   await expect(dialog.getByText("Tipster says:")).toBeVisible()
   await player.waitForTimeout(600)
   await player.screenshot({ path: `test-results/card-back-${info.project.name}.png` })
