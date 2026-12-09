@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { RaceSimulation } from "@/lib/race/types"
 import { BAILOUT_AMOUNT } from "@/lib/race/settlement"
+import { buildRacePlan, planInputFrom, raceDurationMs } from "@/lib/race/race-plan"
 
 const db = vi.hoisted(() => {
   const model = () => ({
@@ -346,5 +347,35 @@ describe("opening betting", () => {
     db.game.findUnique.mockResolvedValue(game())
     db.race.findMany.mockResolvedValue([{ status: "RACING" }])
     expect(await actions.openBettingAction("g1")).toBe("A race is already in progress.")
+  })
+})
+
+describe("finishing a Race by the clock (the TV, no sign-in)", () => {
+  const duration = raceDurationMs(buildRacePlan(planInputFrom(simulation)))
+  const racing = (msAgo: number) => ({ status: "RACING", startedAt: new Date(Date.now() - msAgo), horses: simulation })
+
+  beforeEach(() => { session.current = null })
+
+  it("does nothing before the Race has had time to run", async () => {
+    db.race.findUnique.mockResolvedValueOnce(racing(duration - 2000))
+    expect(await actions.finishRaceAction("r1")).toBe("not-yet")
+    expect(db.race.updateMany).not.toHaveBeenCalled()
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("settles once the Race is over, without anyone signed in", async () => {
+    db.race.findUnique
+      .mockResolvedValueOnce(racing(duration + 100))
+      .mockResolvedValueOnce({ ...race({ status: "COMPLETE" }), game: { ...game(), players: [{ id: "gp-sam", balance: 10000 }] }, bets: [] })
+    db.race.updateMany.mockResolvedValue({ count: 1 })
+    expect(await actions.finishRaceAction("r1")).toBe("done")
+    expect(db.race.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "r1", status: "RACING" } }))
+    expect(events()).toContain("race-completed")
+  })
+
+  it("is a no-op for a Race that's already settled", async () => {
+    db.race.findUnique.mockResolvedValueOnce({ status: "COMPLETE", startedAt: new Date(0), horses: simulation })
+    expect(await actions.finishRaceAction("r1")).toBe("done")
+    expect(db.race.updateMany).not.toHaveBeenCalled()
   })
 })

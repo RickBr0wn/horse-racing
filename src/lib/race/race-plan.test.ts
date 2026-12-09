@@ -148,3 +148,14 @@ it("the script pool draws every script", () => {
   const seen = new Set(Array.from({ length: 2000 }, () => pickScript(rand).key))
   expect(seen.size).toBe(SCRIPTS.length)
 })
+
+describe("raceDurationMs", () => {
+  it("is when the replayed race clock reaches the end, countdown included", async () => {
+    const { raceDurationMs } = await import("./race-plan")
+    const p = plan("wire-to-wire", 7)
+    const ms = raceDurationMs(p)
+    expect(ms).toBeGreaterThan(COUNTDOWN_MS + 20_000)
+    expect(raceTimeAfter(p, ms)).toBeCloseTo(p.tEnd, 6)
+    expect(raceTimeAfter(p, ms - 1000)).toBeLessThan(p.tEnd)
+  })
+})

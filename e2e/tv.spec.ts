@@ -49,10 +49,38 @@ test("the TV follows a Race: lobby with QR, parade ring, bets, race, results", a
 
   await startRace(host)
   await expect(tv.locator("img[src$='-run.webp']").first()).toBeVisible({ timeout: 15_000 })
+  // Every phone goes in a pocket: the TV alone must get the Race settled
+  await player.close()
+  await host.close()
   await tv.waitForTimeout(9000)
   await tv.screenshot({ path: "test-results/tv-race.png" })
 
   await expect(tv.getByText("Who won what")).toBeVisible({ timeout: 60_000 })
   await expect(tv.getByText("🏆 Leaderboard")).toBeVisible()
   await tv.screenshot({ path: "test-results/tv-results.png" })
+})
+
+test("refreshing after the last Race shows its result, not the winner", async ({ browser }) => {
+  test.setTimeout(150_000)
+  const host = await newPlayer(browser, "Hosty")
+  const code = await createGame(host, { raceCount: 1 })
+  const player = await newPlayer(browser, "Sam")
+  await joinGame(player, code)
+  await startGame(host, code)
+  await openBetting(host, player)
+  await placeBet(player, 0, 50)
+  await pass(host)
+  await startRace(host)
+  await expect(host.getByRole("button", { name: /reveal/i })).toBeVisible({ timeout: 60_000 })
+
+  // Every screen reloads before the Host reveals the winner
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
+  await tv.goto(`/game/${code}/tv`)
+  await expect(tv.getByText("Who won what")).toBeVisible()
+  await expect(tv.getByText("Final standings")).toHaveCount(0)
+  await player.reload()
+  await expect(player.getByText("Final standings")).toHaveCount(0)
+  await host.reload()
+  await host.getByRole("button", { name: /reveal/i }).click()
+  await expect(tv.getByText("Tonight's winner")).toBeVisible({ timeout: 15_000 })
 })

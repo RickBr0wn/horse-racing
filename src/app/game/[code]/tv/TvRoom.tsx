@@ -5,6 +5,8 @@
 // night from their phone). It never calls a server action.
 import { useEffect, useState } from "react"
 import { getPusherClient } from "@/lib/pusher-client"
+import { finishRaceAction } from "../actions"
+import { buildRacePlan, raceDurationMs } from "@/lib/race/race-plan"
 import { formatMoney } from "@/lib/format"
 import { artUrls } from "@/lib/race/cast"
 import { conditionsLine } from "@/lib/race/card"
@@ -31,7 +33,9 @@ type Props = {
 }
 
 function initialPhase(status: string, room: RoomState, standings: Standing[] | null): Phase {
-  if (standings) return "standings"
+  // A finished Game with a last result shows that result: the winner is only
+  // revealed when the Host taps reveal, never by a refresh
+  if (standings && !room.result) return "standings"
   if (status === "LOBBY") return "lobby"
   switch (room.race?.status) {
     case "BETTING_OPEN": return "betting-open"
@@ -98,6 +102,23 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
       pusher.unsubscribe(`game-${game.code}`)
     }
   }, [game.code, game.startingMoney])
+
+  // When the Race has run, the TV asks the server to settle it, so results
+  // never wait on a phone that went to sleep in someone's pocket
+  const raceId = race?.id
+  useEffect(() => {
+    if (phase !== "racing" || !running || !raceId) return
+    const remaining = raceDurationMs(buildRacePlan(running.plan)) - running.elapsedMs
+    let timer: ReturnType<typeof setTimeout>
+    let stopped = false
+    const attempt = async () => {
+      if (stopped) return
+      const outcome = await finishRaceAction(raceId).catch(() => "not-yet" as const)
+      if (outcome === "not-yet" && !stopped) timer = setTimeout(attempt, 1000)
+    }
+    timer = setTimeout(attempt, Math.max(0, remaining) + 500)
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [phase, running, raceId])
 
   const raceLabel = race ? `Race ${race.raceNumber} of ${game.raceCount}` : `${game.raceCount} races tonight`
   const leaderboard = [...players].sort((a, b) => b.balance - a.balance)

@@ -61,7 +61,9 @@ export default function RaceRoom({
   initialMyBet, initialGameComplete,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => {
-    if (initialGameComplete) return "standings"
+    // After the last Race, a refresh shows the last result (where the Host
+    // can reveal the winner), so a reload never spoils the reveal
+    if (initialGameComplete && !(initialRace?.status === "COMPLETE" && initialResult)) return "standings"
     if (!initialRace) return "waiting"
     if (initialRace.status === "BETTING_OPEN") return "betting-open"
     if (initialRace.status === "BETTING_CLOSED") return "betting-closed"

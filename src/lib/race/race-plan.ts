@@ -232,6 +232,20 @@ export function raceTimeAfter(plan: RacePlan, elapsedMs: number) {
   return t
 }
 
+// How long a Race lasts on screen, from race-started to the end of the run-on,
+// countdown and slow motion included. The server uses it to know when a Race
+// is over without waiting for any one screen to say so.
+export function raceDurationMs(plan: RacePlan) {
+  let t = 0
+  let ms = COUNTDOWN_MS
+  const step = 1 / 60
+  while (t < plan.tEnd) {
+    t = advance(plan, t, step)
+    ms += step * 1000
+  }
+  return Math.ceil(ms)
+}
+
 export type Expression = "normal" | "pushing" | "tired" | "joy" | "sad"
 
 export function expressionFor(h: HorseState, t: number): Expression {
