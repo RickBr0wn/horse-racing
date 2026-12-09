@@ -16,13 +16,14 @@ const LANES = [
 ]
 const BUNTING = ["#fbbf24", "#f43f5e", "#38bdf8", "#a3e635", "#f5f5f4"]
 
-export default function GallopStrip() {
+// height: Tailwind classes for the strip's height, when a page needs it shorter
+export default function GallopStrip({ height = "h-[46vh] min-h-64 max-h-[28rem]" }: { height?: string }) {
   // Prefer the named line-up; fill from anyone else with art, so it never runs empty
   const withArt = CAST.filter(hasArt).map((c) => c.name)
   const runners = [...LINE_UP.filter((n) => withArt.includes(n)), ...withArt.filter((n) => !LINE_UP.includes(n))].slice(0, LANES.length)
 
   return (
-    <div className="relative h-[46vh] min-h-64 max-h-[28rem] overflow-hidden" aria-hidden>
+    <div className={`relative ${height} overflow-hidden`} aria-hidden>
       {/* Bunting along the top */}
       <svg className="absolute inset-x-0 top-0 w-full h-8" viewBox="0 0 400 32" preserveAspectRatio="none">
         <path d="M0 4 Q100 18 200 4 T400 4" stroke="#f5f5f4" strokeOpacity="0.5" strokeWidth="1" fill="none" />

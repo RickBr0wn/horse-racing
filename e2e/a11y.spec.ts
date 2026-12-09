@@ -47,6 +47,8 @@ test("every screen meets WCAG 2.2 AA and has thumb-sized tap targets", async ({ 
   const anon = await (await browser.newContext({ viewport: { width: 412, height: 915 } })).newPage()
   await anon.goto("/")
   await audit(anon, "home", findings)
+  await anon.goto("/tv")
+  await audit(anon, "tv pairing", findings)
   await anon.goto("/auth/register")
   await audit(anon, "register", findings)
   await anon.goto("/auth/login")

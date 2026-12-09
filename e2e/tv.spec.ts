@@ -10,7 +10,7 @@ test("the TV follows a Race: lobby with QR, parade ring, bets, race, results", a
   const host = await newPlayer(browser, "Hosty")
   const code = await createGame(host)
   await host.setViewportSize({ width: 412, height: 915 })
-  await expect(host.getByRole("link", { name: /Open the TV screen/ })).toHaveAttribute("href", `/game/${code}/tv`)
+  await expect(host.getByRole("link", { name: /open the TV screen/i })).toHaveAttribute("href", `/game/${code}/tv`)
   await host.screenshot({ path: "test-results/tv-phone-lobby.png", fullPage: true })
 
   // A separate, signed-out browser: the TV in the corner of the room
@@ -101,4 +101,32 @@ test("refreshing after the last Race shows its result, not the winner", async ({
   await host.reload()
   await host.getByRole("button", { name: /reveal/i }).click()
   await expect(tv.getByText("Tonight's winner")).toBeVisible({ timeout: 15_000 })
+})
+
+test("a TV pairs with the Host's Game using a 4-letter code, no sign-in", async ({ browser }) => {
+  test.setTimeout(120_000)
+  const tv = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage()
+  await tv.goto("/")
+  await tv.getByRole("link", { name: /Open the TV screen/ }).click()
+  await expect(tv).toHaveURL(/\/tv$/)
+  const tvCode = (await tv.getByTestId("tv-code").locator("[aria-hidden]").innerText()).trim()
+  expect(tvCode).toMatch(/^[A-Z]{4}$/)
+  await tv.screenshot({ path: "test-results/tv-pairing.png" })
+
+  const host = await newPlayer(browser, "Hosty")
+  const code = await createGame(host)
+  await host.setViewportSize({ width: 412, height: 915 })
+  const box = host.getByLabel("📺 Connect a TV")
+
+  // A code no TV is showing is caught, not sent into the void
+  await box.fill(tvCode === "KMTX" ? "KMTY" : "KMTX")
+  await host.getByRole("button", { name: "Connect", exact: true }).click()
+  await expect(host.getByText(/^No TV is showing [A-Z]{4}\. Check the letters on the TV\.$/)).toBeVisible()
+
+  await box.fill(tvCode.toLowerCase())
+  await host.getByRole("button", { name: "Connect", exact: true }).click()
+  await expect(host.getByText("Connected. The TV is showing your Game.")).toBeVisible({ timeout: 15_000 })
+  await expect(tv).toHaveURL(new RegExp(`/game/${code}/tv$`), { timeout: 15_000 })
+  await expect(tv.getByText(code, { exact: true })).toBeVisible()
+  await host.screenshot({ path: "test-results/tv-pairing-phone.png", fullPage: true })
 })

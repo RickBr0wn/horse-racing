@@ -32,7 +32,9 @@ const trigger = vi.hoisted(() => vi.fn())
 const session = vi.hoisted(() => ({ current: { user: { email: "host@example.com" } } as unknown }))
 
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
-vi.mock("@/lib/pusher", () => ({ pusher: { trigger } }))
+// Pusher's channel info: is a TV listening on this pairing channel?
+const channelInfo = vi.hoisted(() => vi.fn())
+vi.mock("@/lib/pusher", () => ({ pusher: { trigger, get: channelInfo } }))
 vi.mock("@/auth", () => ({ auth: async () => session.current }))
 
 const actions = await import("./actions")
@@ -502,5 +504,40 @@ describe("finishing a Race by the clock (the TV, no sign-in)", () => {
     db.race.findUnique.mockResolvedValueOnce({ status: "COMPLETE", startedAt: new Date(0), horses: simulation })
     expect(await actions.finishRaceAction("r1")).toBe("done")
     expect(db.race.updateMany).not.toHaveBeenCalled()
+  })
+})
+
+describe("connecting a TV", () => {
+  const tvOn = (occupied: boolean) =>
+    channelInfo.mockResolvedValue({ ok: true, json: async () => ({ occupied }) })
+
+  beforeEach(() => {
+    signInAs(HOST)
+    db.game.findUnique.mockResolvedValue(game())
+  })
+
+  it("sends the TV showing that code into the Host's Game", async () => {
+    tvOn(true)
+    expect(await actions.connectTvAction("g1", " km-tx ")).toBeNull()
+    expect(channelInfo).toHaveBeenCalledWith({ path: "/channels/tv-pair-KMTX", params: {} })
+    expect(trigger).toHaveBeenCalledWith("tv-pair-KMTX", "paired", { gameCode: game().code })
+  })
+
+  it("only lets the Host do it", async () => {
+    signInAs(SAM)
+    tvOn(true)
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("Only the Host can connect a TV.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("says so when the letters can't be a code", async () => {
+    expect(await actions.connectTvAction("g1", "KM")).toBe("TV codes are 4 letters, like KMTX.")
+    expect(trigger).not.toHaveBeenCalled()
+  })
+
+  it("says so when no TV is showing that code", async () => {
+    tvOn(false)
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("No TV is showing KMTX. Check the letters on the TV.")
+    expect(trigger).not.toHaveBeenCalled()
   })
 })
