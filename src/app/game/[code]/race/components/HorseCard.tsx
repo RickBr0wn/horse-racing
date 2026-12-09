@@ -52,7 +52,7 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
       >
         <button
           type="button"
-          className="relative block w-full h-[440px] text-left"
+          className="relative block w-full h-[min(540px,calc(100dvh-7rem))] text-left"
           style={{ perspective: 1200 }}
           onClick={() => setFlipped((f) => !f)}
           aria-label={flipped ? `Show ${horse.name}'s card front` : `Show ${horse.name}'s stats`}
@@ -64,63 +64,63 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
             {/* Front: who the horse is */}
             <span className={face} style={hidden} aria-hidden={flipped}>
               <span className="flex items-start justify-between">
-                <span className="text-xs font-bold tracking-widest text-stone-500">No. {number}</span>
-                <span className="rounded-full bg-amber-400 px-3 py-1 text-lg font-black tabular-nums" aria-label={`Odds ${horse.odds}`}>
+                <span className="text-sm font-bold tracking-widest text-stone-500">No. {number}</span>
+                <span className="rounded-full bg-amber-400 px-4 py-1 text-2xl font-black tabular-nums" aria-label={`Odds ${horse.odds}`}>
                   {horse.odds}
                 </span>
               </span>
               <span className="flex-1 min-h-0 flex items-center justify-center my-2">
                 <span className="rounded-full p-1.5" style={{ background: horse.colour }}>
                   {art ? (
-                    <img src={art.portrait} alt="" width={168} height={168} className="block w-[168px] h-[168px] rounded-full bg-emerald-900 object-cover" />
+                    <img src={art.portrait} alt="" width={150} height={150} className="block w-[150px] h-[150px] rounded-full bg-emerald-900 object-cover" />
                   ) : (
-                    <span className="grid place-items-center w-[168px] h-[168px] rounded-full bg-emerald-900 text-white text-6xl font-black">
+                    <span className="grid place-items-center w-[150px] h-[150px] rounded-full bg-emerald-900 text-white text-6xl font-black">
                       {horse.name.charAt(0)}
                     </span>
                   )}
                 </span>
               </span>
-              <span id={titleId} className="block text-2xl font-black leading-tight">{horse.name}</span>
+              <span id={titleId} className="block text-4xl font-black leading-tight">{horse.name}</span>
               {card && (
-                <span className="block mt-1 text-sm font-semibold">
+                <span className="block mt-2 text-xl font-semibold">
                   <span aria-hidden>{STYLE_ICON[horse.runningStyle!]}</span> {card.style} ·{" "}
                   {card.form === "First run" ? "First run" : <>Form <span className="tabular-nums">{card.form}</span></>}
                 </span>
               )}
-              {joke && <span className="block mt-2 text-sm italic text-stone-600">&ldquo;{joke}&rdquo;</span>}
-              <span className="block mt-auto pt-3 text-center text-xs text-stone-500">Tap the card to see the stats</span>
+              {joke && <span className="block mt-3 text-xl leading-snug italic text-stone-700">&ldquo;{joke}&rdquo;</span>}
+              <span className="block mt-auto pt-3 text-center text-base text-stone-500">Tap the card to see the stats</span>
             </span>
 
             {/* Back: the stats against today */}
             <span className={face} style={{ ...hidden, transform: "rotateY(180deg)" }} aria-hidden={!flipped}>
-              <span className="block text-xl font-black">{horse.name}</span>
-              {conditions && <span className="block text-xs text-stone-500">Today: {conditionsLine(conditions)}</span>}
+              <span className="block text-3xl font-black leading-tight">{horse.name}</span>
+              {conditions && <span className="block mt-1 text-lg text-stone-600">Today: {conditionsLine(conditions)}</span>}
               {card ? (
                 <>
-                  <span className="mt-4 grid gap-3 text-sm">
+                  <span className="mt-4 grid gap-3">
                     <Stat label="Running style" value={<><span aria-hidden>{STYLE_ICON[horse.runningStyle!]}</span> {card.style}</>} />
                     <Stat label="Stamina" value={card.stamina} fit={card.distanceFit} />
                     <Stat label="Ground" value={card.likes} fit={card.goingFit} />
                     <Stat label="Form tonight" value={<span className="tabular-nums">{card.form}</span>} />
                   </span>
-                  <span className="block mt-auto rounded-2xl bg-amber-100 p-3 text-sm">
+                  <span className="block mt-auto rounded-2xl bg-amber-100 p-3 text-lg leading-snug">
                     <span className="font-bold">Tipster says: </span>
                     {tipFor(card.goingFit, card.distanceFit)}
                   </span>
                 </>
               ) : (
-                <span className="block mt-4 text-sm text-stone-600">No stats for this one.</span>
+                <span className="block mt-4 text-lg text-stone-600">No stats for this one.</span>
               )}
-              <span className="block mt-3 text-center text-xs text-stone-500">Tap to flip back</span>
+              <span className="block mt-3 text-center text-base text-stone-500">Tap to flip back</span>
             </span>
           </span>
         </button>
 
         <div className="flex gap-2">
-          <button ref={closeRef} type="button" onClick={onClose} className="rounded-xl bg-white/15 px-4 py-3 min-h-11 text-white">
+          <button ref={closeRef} type="button" onClick={onClose} className="rounded-xl bg-white/15 px-5 py-3 min-h-12 text-lg text-white">
             Close
           </button>
-          <button type="button" onClick={onBack} className="flex-1 rounded-xl bg-amber-400 py-3 min-h-11 font-bold text-stone-900">
+          <button type="button" onClick={onBack} className="flex-1 rounded-xl bg-amber-400 py-3 min-h-12 text-lg font-bold text-stone-900">
             Back {horse.name} at {horse.odds}
           </button>
         </div>
@@ -132,10 +132,10 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
 function Stat({ label, value, fit }: { label: string; value: React.ReactNode; fit?: Fit }) {
   return (
     <span className="block">
-      <span className="block text-stone-500 text-xs uppercase tracking-wide">{label}</span>
-      <span className={`block font-semibold ${fit ? FIT_TEXT[fit] : ""}`}>
+      <span className="block text-stone-500 text-sm uppercase tracking-wide">{label}</span>
+      <span className={`block text-2xl font-bold leading-tight ${fit ? FIT_TEXT[fit] : ""}`}>
         {value}
-        {fit && FIT_WORD[fit] && <span className="ml-1 text-xs font-normal">({FIT_WORD[fit]})</span>}
+        {fit && FIT_WORD[fit] && <span className="ml-2 text-base font-medium">({FIT_WORD[fit]})</span>}
       </span>
     </span>
   )
