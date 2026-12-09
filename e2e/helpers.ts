@@ -25,9 +25,10 @@ export async function newPlayer(browser: Browser, name: string): Promise<Page> {
 }
 
 // Host creates a Game with default settings; returns its code
-export async function createGame(host: Page, opts: { raceCount?: number } = {}): Promise<string> {
+export async function createGame(host: Page, opts: { raceCount?: number; startingPounds?: number } = {}): Promise<string> {
   await host.goto("/game/new")
   if (opts.raceCount) await host.getByLabel(/races/i).fill(String(opts.raceCount))
+  if (opts.startingPounds) await host.getByLabel(/starting balance/i).fill(String(opts.startingPounds))
   await host.getByRole("button", { name: "Create Game" }).click()
   await expect(host).toHaveURL(/\/game\/[A-Z0-9]{6}$/)
   return host.url().split("/").pop()!
@@ -72,4 +73,20 @@ export async function pass(player: Page) {
 // Once everyone has acted, betting closes by itself; the Host starts the Race
 export async function startRace(host: Page) {
   await host.getByRole("button", { name: /Start Race/ }).click({ timeout: 15_000 })
+}
+
+// The Balance shown under the betting list, in pounds
+export async function balanceOf(player: Page): Promise<number> {
+  const text = await player.getByText(/^Balance: £/).textContent()
+  return Number(text!.replace(/[^\d.]/g, ""))
+}
+
+// Position in the list of the horse with the longest odds (least likely to place)
+export async function longestOddsIndex(player: Page): Promise<number> {
+  const names = await player.getByRole("button", { name: / \d+\/\d+$/ }).allTextContents()
+  const odds = names.map((n) => {
+    const [a, b] = n.match(/(\d+)\/(\d+)\s*$/)!.slice(1).map(Number)
+    return a / b
+  })
+  return odds.indexOf(Math.max(...odds))
 }
