@@ -1,19 +1,18 @@
 import { describe, expect, it } from "vitest"
 import { createRng } from "./rng"
-import { HORSE_NAMES } from "./names"
+import { castStats, drawCast } from "./cast"
 import { SCRIPTS, pickScriptFor } from "./scripts"
 import { simulateStableRace, stableHistory } from "./simulate"
 import { toPublicHorse, settleEachWay } from "./settlement"
 import { buildRacePlan, planInputFrom } from "./race-plan"
 import { describeHorse } from "./card"
 import {
-  STABLE_SIZE, TUNING, distanceFit, goingFit, makeStableStats, winChances, type StableHorseStats,
+  TUNING, distanceFit, goingFit, winChances, type StableHorseStats,
 } from "./stable"
 
 function stableFrom(seed: number): StableHorseStats[] {
   const rand = createRng(seed)
-  const names = [...HORSE_NAMES].sort(() => rand() - 0.5).slice(0, STABLE_SIZE)
-  return makeStableStats(rand, names).map((h, i) => ({ id: `s${i}`, ...h }))
+  return castStats(rand, drawCast(rand)).map((h, i) => ({ id: `s${i}`, ...h }))
 }
 
 // Play many nights of 6 Races. One Player reads the card the way the

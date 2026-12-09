@@ -56,17 +56,6 @@ const pick = <T>(rand: Rng, xs: readonly T[]): T => xs[Math.floor(rand() * xs.le
 const gumbel = (rand: Rng) => -Math.log(-Math.log(rand() * 0.999998 + 0.000001))
 const normal = (rand: Rng) => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand())
 
-export function makeStableStats(rand: Rng, names: string[]): Omit<StableHorseStats, "id">[] {
-  return names.map((name) => ({
-    name,
-    runningStyle: pick(rand, RUNNING_STYLES),
-    stamina: pick(rand, STAMINAS),
-    preferredGoing: pick(rand, GOINGS),
-    ability: rand(),
-    consistency: 0.75 + rand() * 0.5,
-  }))
-}
-
 export function makeConditions(rand: Rng): Conditions {
   return { going: pick(rand, GOINGS), distance: pick(rand, DISTANCES) }
 }

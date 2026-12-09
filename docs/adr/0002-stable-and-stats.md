@@ -1,7 +1,7 @@
 # ADR 0002: A Stable per Game, with Stats that Drive the Result
 
 ## Status
-Accepted (numbers provisional until playtest #1)
+Accepted (numbers provisional until playtest #1). Refined by ADR 0003: the 16 horses now come from a fixed cast of 20.
 
 ## Decision
 Each Game has a Stable of 16 horses, created when betting first opens. Every Race draws a Field of 8 from it, favouring horses that have run least, so each horse runs about three times a night and builds Form.

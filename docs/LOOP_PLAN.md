@@ -51,9 +51,9 @@ _(newest last)_
 - [x] Document the "add a horse" steps in HANDOFF.md.
 
 ## B. Fixed cast in code (milestone 7)
-- [ ] The 20 characters from HANDOFF.md as data: name, coat, accessory, personality, joke line, fixed Running Style and Stamina (spread so every style is represented and the cast is balanced; check against the balance simulator's targets), and whether art exists (derived from the processed files).
-- [ ] The Stable draws 16 per Game, preferring characters with art; any without art fall back to the SVG placeholder. Favourite Going and hidden ability stay random per Game. Update ADR 0002 or add an ADR if this changes a decision.
-- [ ] Tests: draw size, no duplicates, fixed stats stay fixed across Games, balance targets still hold.
+- [x] The 20 characters from HANDOFF.md as data: name, coat, accessory, personality, joke line, fixed Running Style and Stamina (spread so every style is represented and the cast is balanced; check against the balance simulator's targets), and whether art exists (derived from the processed files).
+- [x] The Stable draws 16 per Game, preferring characters with art; any without art fall back to the SVG placeholder. Favourite Going and hidden ability stay random per Game. Update ADR 0002 or add an ADR if this changes a decision.
+- [x] Tests: draw size, no duplicates, fixed stats stay fixed across Games, balance targets still hold.
 
 ## C. Art in the race and the betting screen (milestone 7)
 - [ ] Running images replace the SVG runners in the chase cam, with the saddle cloth recoloured to each lane colour.
