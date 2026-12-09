@@ -28,12 +28,16 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
   const closeRef = useRef<HTMLButtonElement>(null)
 
   // A dialog: focus starts inside it and Escape closes it
+  // Read onClose through a ref: the parent passes a new arrow every render,
+  // and re-running this effect would yank focus back to Close each time.
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose })
   useEffect(() => {
     closeRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current()
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [onClose])
+  }, [])
 
   const card = describeHorse(horse, conditions)
   const art = artFor(horse.name)
