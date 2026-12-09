@@ -5,7 +5,7 @@ import type { RaceSimulation } from "@/lib/race/types"
 
 const db = vi.hoisted(() => ({ race: { findFirst: vi.fn() }, bet: { findMany: vi.fn() } }))
 vi.mock("@/lib/prisma", () => ({ prisma: db }))
-const { loadRoomState, REVEAL_WINDOW_MS } = await import("./load")
+const { loadRoomState } = await import("./load")
 
 const simulation: RaceSimulation = {
   horses: [
@@ -17,7 +17,7 @@ const simulation: RaceSimulation = {
   script: "wire-to-wire",
   seed: 1,
 }
-const game = { id: "g1", players: [{ id: "gp-sam", balance: 10000 }, { id: "gp-host", balance: 9000 }] }
+const game = { id: "g1", winnerRevealedAt: null as Date | null, players: [{ id: "gp-sam", balance: 10000 }, { id: "gp-host", balance: 9000 }] }
 const bets = [
   { gamePlayerId: "gp-sam", horseId: "b", stake: 2000, passed: false, winPayout: null, placePayout: null, player: { user: { name: "Sam" } } },
   { gamePlayerId: "gp-host", horseId: "a", stake: 0, passed: true, winPayout: null, placePayout: null, player: { user: { name: "Hosty" } } },
@@ -80,11 +80,10 @@ describe("loadRoomState", () => {
     expect(s.result?.updatedBalances).toEqual({ "gp-sam": 10000, "gp-host": 9000 })
   })
 
-  it("just after a Race the winner may still be unrevealed; ten minutes on, it's settled history", async () => {
-    db.race.findFirst.mockResolvedValue(race("COMPLETE", 60_000))
+  it("after the last Race, screens wait for the reveal until the Host has made it, however long that takes", async () => {
+    db.race.findFirst.mockResolvedValue(race("COMPLETE", 60 * 60_000))
     expect((await loadRoomState(game, null)).revealPending).toBe(true)
-    db.race.findFirst.mockResolvedValue(race("COMPLETE", REVEAL_WINDOW_MS + 1000))
-    expect((await loadRoomState(game, null)).revealPending).toBe(false)
+    expect((await loadRoomState({ ...game, winnerRevealedAt: new Date() }, null)).revealPending).toBe(false)
     db.race.findFirst.mockResolvedValue(race("BETTING_OPEN"))
     expect((await loadRoomState(game, null)).revealPending).toBe(false)
   })

@@ -383,6 +383,9 @@ async function hostOfCompleteGame(gameId: string) {
 export async function revealWinnerAction(gameId: string): Promise<string | null> {
   const game = await hostOfCompleteGame(gameId)
   if (typeof game === "string") return game
+  // Recorded so a screen that refreshes later goes to the standings, not back
+  // to waiting. Only the first reveal's time is kept.
+  await prisma.game.updateMany({ where: { id: gameId, winnerRevealedAt: null }, data: { winnerRevealedAt: new Date() } })
   await pusher.trigger(channel(game.code), "winner-revealed", {
     standings: finalStandings(game.players.map((p) => ({ id: p.id, name: p.user.name, balance: p.balance }))),
   })

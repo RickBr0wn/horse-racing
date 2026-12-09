@@ -379,6 +379,10 @@ describe("game end", () => {
     expect(await actions.revealWinnerAction("g1")).toBeNull()
     const { standings } = payloadOf("winner-revealed")
     expect(standings[0]).toMatchObject({ name: "Ann", rank: 1, winner: true })
+    // Recorded once, so a later refresh goes to the standings instead of waiting
+    expect(db.game.updateMany).toHaveBeenCalledWith({
+      where: { id: "g1", winnerRevealedAt: null }, data: { winnerRevealedAt: expect.any(Date) },
+    })
   })
 
   it("can't reveal a winner before the Game is over", async () => {
