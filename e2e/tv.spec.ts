@@ -69,7 +69,8 @@ test("the TV follows a Race: lobby with QR, parade ring, bets, race, results", a
 
   await expect(tv.getByText("Who won what")).toBeVisible({ timeout: 60_000 })
   // The commentator called the Race, starting with the off
-  const said = await tv.evaluate(() => (window as unknown as { said: string[] }).said)
+  // (ignoring the silent, empty line the sound button speaks to unlock iOS)
+  const said = (await tv.evaluate(() => (window as unknown as { said: string[] }).said)).filter(Boolean)
   expect(said.length).toBeGreaterThan(3)
   expect(said[0]).toMatch(/off|away|fly open/)
   expect(errors).toEqual([])
