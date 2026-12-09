@@ -81,11 +81,17 @@ describe("priceField", () => {
       TUNING.going * (h.preferredGoing === "heavy" ? 1 : h.preferredGoing === "firm" ? -1.5 : 0)
     const trueChance = winChances(runners.map(s), TUNING.luck)[0]
 
-    let quotedChance = 0
-    const trials = 100
-    for (let seed = 1; seed <= trials; seed++) quotedChance += 1 / priceField(runners, heavy, createRng(seed))[0].decimalOdds
-    quotedChance /= trials
+    // The chance the odds imply, with the bookie's margin taken back out (1/decimal
+    // includes the margin, so it overstates the chance), averaged over many books
+    const fairQuoted = (t: typeof TUNING) => {
+      let sum = 0
+      const trials = 200
+      for (let seed = 1; seed <= trials; seed++) sum += 1 / priceField(runners, heavy, createRng(seed), t)[0].decimalOdds
+      return sum / trials / t.overround
+    }
 
-    expect(quotedChance).toBeLessThan(trueChance)
+    expect(fairQuoted(TUNING)).toBeLessThan(trueChance * 0.9)
+    // Guard the guard: a bookie who sees the going in full prices it near its true chance
+    expect(fairQuoted({ ...TUNING, bookieMissesGoing: 0 })).toBeGreaterThan(trueChance * 0.9)
   })
 })
