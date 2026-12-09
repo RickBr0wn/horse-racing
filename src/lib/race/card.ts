@@ -41,3 +41,18 @@ export function describeHorse(h: CardHorse, c: Conditions | null | undefined) {
     distanceFit: c ? fit(distanceFit(stats, c)) : ("neutral" as Fit),
   }
 }
+
+export const STYLE_ICON: Record<RunningStyle, string> = { "front-runner": "⚡", stalker: "🎯", closer: "🌪️" }
+
+// One line from the tipster on the back of the card
+export function tipFor(going: Fit, distance: Fit) {
+  if (going === "suits" && distance === "suits") return "Ground and trip both suit. One to watch."
+  if (going === "suits" && distance === "against") return "Loves the ground, but the trip's wrong."
+  if (going === "against" && distance === "suits") return "Right trip, wrong ground."
+  if (going === "suits") return "Loves today's ground."
+  if (distance === "suits") return "Today's trip is right up their street."
+  if (going === "against" && distance === "against") return "Up against it today. Needs a miracle."
+  if (going === "against") return "Won't enjoy this ground."
+  if (distance === "against") return "Wrong trip for this one."
+  return "Nothing for or against. Form is your guide."
+}
