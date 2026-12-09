@@ -4,8 +4,8 @@ import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { pusher } from "@/lib/pusher"
 import { simulateStableRace, stableHistory } from "@/lib/race/simulate"
-import { STABLE_SIZE, makeStableStats, type StableHorseStats } from "@/lib/race/stable"
-import { HORSE_NAMES } from "@/lib/race/names"
+import { type StableHorseStats } from "@/lib/race/stable"
+import { castStats, drawCast } from "@/lib/race/cast"
 import { createRng } from "@/lib/race/rng"
 import type { RaceSimulation } from "@/lib/race/types"
 import { planInputFrom } from "@/lib/race/race-plan"
@@ -84,16 +84,15 @@ export async function openBettingAction(gameId: string): Promise<string | null> 
   return null
 }
 
-// Tonight's Stable, created the first time betting opens. createMany with
+// Tonight's Stable: 16 of the fixed cast, created the first time betting opens. createMany with
 // skipDuplicates plus the unique (gameId, name) means a double tap can't make
 // two Stables. Hidden stats stay here, server-side.
 async function ensureStable(gameId: string): Promise<StableHorseStats[]> {
   const existing = await prisma.stableHorse.findMany({ where: { gameId } })
   if (existing.length > 0) return existing.map(toStats)
   const rand = createRng(Math.floor(Math.random() * 2 ** 31))
-  const names = [...HORSE_NAMES].sort(() => rand() - 0.5).slice(0, STABLE_SIZE)
   await prisma.stableHorse.createMany({
-    data: makeStableStats(rand, names).map((h) => ({ gameId, ...h })),
+    data: castStats(rand, drawCast(rand)).map((h) => ({ gameId, ...h })),
     skipDuplicates: true,
   })
   return (await prisma.stableHorse.findMany({ where: { gameId } })).map(toStats)

@@ -34,7 +34,10 @@ Not called: event, round, heat.
 ## Stable
 The set of horses running in a Game: 16 characters with names, personalities and stats, created when betting first opens. Every Race's Field is drawn from the Stable, so the same horses run several times a night and Players get to know them.
 
-Not called: roster, pool, cast (in code).
+Not called: roster, pool.
+
+## Cast
+The 20 fixed characters a Stable is drawn from (`src/lib/race/cast.ts`). Each keeps its Running Style and Stamina from Game to Game, so Players learn them; favourite Going and hidden stats are new each Game. A Stable is 16 of the Cast, those with finished art first.
 
 ## Field
 The set of horses in a Race, always 8 runners, drawn from the Stable. Horses that have run least tonight are picked first, so each horse runs about three times in a 6-Race Game.
