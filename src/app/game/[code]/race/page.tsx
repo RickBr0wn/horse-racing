@@ -73,6 +73,7 @@ export default async function RacePage({ params }: Props) {
       initialBettingHistory={initialBettingHistory}
       initialRunningRace={room.runningRace}
       initialResult={room.result}
+      revealPending={room.revealPending}
       initialMyBet={room.myBet}
       initialGameComplete={game.status === "COMPLETE"}
     />

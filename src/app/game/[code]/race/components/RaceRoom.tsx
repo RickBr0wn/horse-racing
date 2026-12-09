@@ -51,6 +51,8 @@ type Props = {
   initialBettingHistory: BetHistoryEntry[]
   initialRunningRace: RunningRace | null
   initialResult: ResultData | null
+  // The last Race just finished and the winner may not be revealed yet
+  revealPending: boolean
   initialMyBet: MyBet | null
   initialGameComplete: boolean
 }
@@ -58,12 +60,12 @@ type Props = {
 export default function RaceRoom({
   game, currentPlayer, players: initialPlayers, isHost,
   initialRace, initialBettedIds, initialBetSummaries, initialBettingHistory, initialRunningRace, initialResult,
-  initialMyBet, initialGameComplete,
+  initialMyBet, initialGameComplete, revealPending,
 }: Props) {
   const [phase, setPhase] = useState<Phase>(() => {
     // After the last Race, a refresh shows the last result (where the Host
     // can reveal the winner), so a reload never spoils the reveal
-    if (initialGameComplete && !(initialRace?.status === "COMPLETE" && initialResult)) return "standings"
+    if (initialGameComplete && !revealPending) return "standings"
     if (!initialRace) return "waiting"
     if (initialRace.status === "BETTING_OPEN") return "betting-open"
     if (initialRace.status === "BETTING_CLOSED") return "betting-closed"
@@ -204,7 +206,11 @@ export default function RaceRoom({
 
   async function handleRaceComplete() {
     if (!race) return
-    await completeRaceAction(race.id)
+    // The server settles only once its clock agrees the Race is over
+    for (let tries = 0; tries < 10; tries++) {
+      if ((await completeRaceAction(race.id)) !== "not-yet") return
+      await new Promise((r) => setTimeout(r, 1000))
+    }
   }
 
   async function runEnding(action: (gameId: string) => Promise<string | null>) {

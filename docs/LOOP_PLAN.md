@@ -79,6 +79,7 @@ _(newest last)_
 - [ ] Playtest #2 stays unticked in ROADMAP.md (needs Rich and real people).
 
 ## F. Polish and hardening
+- [ ] Settle a Race in one database transaction (status, payouts, Balances), so a crash midway can't leave it half paid. Raised in #17's review.
 - [ ] End-to-end smoke test of a full night (Host plus 3 Players, all Races, a Bailout, a Bet change, a refresh mid-Race, game end).
 - [ ] Accessibility pass: contrast on the dark green UI, focus states, screen-reader labels on odds and Bet buttons, tap targets at least 44px.
 - [ ] Copy pass: every screen in the game's voice, no em dashes, canonical domain terms.

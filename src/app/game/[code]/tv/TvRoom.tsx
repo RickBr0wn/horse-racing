@@ -35,7 +35,7 @@ type Props = {
 function initialPhase(status: string, room: RoomState, standings: Standing[] | null): Phase {
   // A finished Game with a last result shows that result: the winner is only
   // revealed when the Host taps reveal, never by a refresh
-  if (standings && !room.result) return "standings"
+  if (standings && !room.revealPending) return "standings"
   if (status === "LOBBY") return "lobby"
   switch (room.race?.status) {
     case "BETTING_OPEN": return "betting-open"
@@ -111,10 +111,18 @@ export default function TvRoom({ game, initialPlayers, room, initialStandings, j
     const remaining = raceDurationMs(buildRacePlan(running.plan)) - running.elapsedMs
     let timer: ReturnType<typeof setTimeout>
     let stopped = false
+    let tries = 0
     const attempt = async () => {
       if (stopped) return
       const outcome = await finishRaceAction(raceId).catch(() => "not-yet" as const)
-      if (outcome === "not-yet" && !stopped) timer = setTimeout(attempt, 1000)
+      if (stopped) return
+      if (outcome === "not-yet") {
+        if (++tries < 120) timer = setTimeout(attempt, 1000) // give up after two minutes
+      } else {
+        // Settled, by us or another screen. If the result hasn't arrived
+        // (a missed Pusher message), reload to pick it up from the server.
+        timer = setTimeout(() => window.location.reload(), 5000)
+      }
     }
     timer = setTimeout(attempt, Math.max(0, remaining) + 500)
     return () => { stopped = true; clearTimeout(timer) }
