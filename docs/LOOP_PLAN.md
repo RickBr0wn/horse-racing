@@ -1,3 +1,5 @@
+> **Resume here (paused 2026-12-09 for the session token limit):** PR #17 (TV screen, section E) has both review rounds fixed and pushed; it needs green CI, then squash-merge, a merge log line, and section F starts. Nothing is waiting on Rich except the items already listed.
+
 # Loop plan: take the game to release quality
 
 Written 2026-12-09 for an unattended `/loop`. Each iteration: read this file, take the **first unticked task**, finish it to the quality bar below, tick it (with the PR number), then carry on. Read `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/ROADMAP.md` and `docs/HANDOFF.md` once at the start of a fresh session.
