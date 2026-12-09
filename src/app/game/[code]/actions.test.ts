@@ -10,7 +10,19 @@ const db = vi.hoisted(() => {
     findUnique: vi.fn(), findMany: vi.fn(), count: vi.fn(), create: vi.fn(), createMany: vi.fn(),
     update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), deleteMany: vi.fn(),
   })
-  return { user: model(), game: model(), gamePlayer: model(), race: model(), bet: model(), stableHorse: model() }
+  const models = { user: model(), game: model(), gamePlayer: model(), race: model(), bet: model(), stableHorse: model() }
+  // An interactive transaction runs its callback with a client; here, the same mocks.
+  // inTx lets tests check which writes happened inside it.
+  const tx = { inTx: false }
+  const $transaction = vi.fn(async (fn: (client: typeof models) => Promise<unknown>) => {
+    tx.inTx = true
+    try {
+      return await fn(models)
+    } finally {
+      tx.inTx = false
+    }
+  })
+  return { ...models, $transaction, tx }
 })
 const trigger = vi.hoisted(() => vi.fn())
 const session = vi.hoisted(() => ({ current: { user: { email: "host@example.com" } } as unknown }))
@@ -53,7 +65,10 @@ const payloadOf = (event: string) => trigger.mock.calls.find((c) => c[1] === eve
 
 beforeEach(() => {
   vi.clearAllMocks()
-  for (const model of Object.values(db)) for (const fn of Object.values(model)) fn.mockReset()
+  for (const [name, model] of Object.entries(db)) {
+    if (name === "$transaction" || name === "tx") continue
+    for (const fn of Object.values(model)) (fn as ReturnType<typeof vi.fn>).mockReset()
+  }
   signInAs(SAM)
   db.gamePlayer.findUnique.mockResolvedValue({ id: "gp-sam", balance: 10000 })
 })
@@ -290,6 +305,36 @@ describe("completing a Race", () => {
     await actions.completeRaceAction("r1")
     expect(db.game.updateMany).not.toHaveBeenCalled()
     expect(payloadOf("race-completed").gameComplete).toBe(false)
+  })
+
+  it("makes every settlement write inside one transaction", async () => {
+    setUp({ raceNumber: 6 })
+    const writes: [string, boolean][] = []
+    const record = (name: string, result: unknown) => () => {
+      writes.push([name, db.tx.inTx])
+      return Promise.resolve(result)
+    }
+    db.race.updateMany.mockImplementation(record("race", { count: 1 }))
+    db.bet.update.mockImplementation(record("bet", {}))
+    db.gamePlayer.update.mockImplementation(record("balance", {}))
+    db.game.updateMany.mockImplementation(record("game", { count: 1 }))
+    trigger.mockImplementation(() => {
+      writes.push(["pusher", db.tx.inTx])
+      return Promise.resolve()
+    })
+    await actions.completeRaceAction("r1")
+    expect(db.$transaction).toHaveBeenCalledTimes(1)
+    expect(writes.map(([name]) => name)).toEqual(["race", "bet", "bet", "balance", "balance", "balance", "game", "pusher"])
+    // Everything but the Pusher event is inside; the event waits for the commit
+    expect(writes.filter(([, inTx]) => !inTx).map(([name]) => name)).toEqual(["pusher"])
+  })
+
+  it("a failure partway through tells no screen, so nothing half-paid is shown", async () => {
+    setUp()
+    db.bet.update.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("connection dropped"))
+    await expect(actions.completeRaceAction("r1")).rejects.toThrow("connection dropped")
+    expect(db.gamePlayer.update).not.toHaveBeenCalled()
+    expect(trigger).not.toHaveBeenCalled()
   })
 
   it("the final Race ends the Game", async () => {

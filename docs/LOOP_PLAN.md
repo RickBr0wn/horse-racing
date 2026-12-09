@@ -1,5 +1,3 @@
-> **Resume here (paused 2026-12-09 for the session token limit):** PR #17 (TV screen, section E) has both review rounds fixed and pushed; it needs green CI, then squash-merge, a merge log line, and section F starts. Nothing is waiting on Rich except the items already listed.
-
 # Loop plan: take the game to release quality
 
 Written 2026-12-09 for an unattended `/loop`. Each iteration: read this file, take the **first unticked task**, finish it to the quality bar below, tick it (with the PR number), then carry on. Read `CLAUDE.md`, `CONTEXT.md`, `docs/adr/`, `docs/ROADMAP.md` and `docs/HANDOFF.md` once at the start of a fresh session.
@@ -41,6 +39,7 @@ _(newest last)_
 - 2026-12-09, #14: fixed cast of 20 characters (ADR 0003).
 - 2026-12-09, #15: character art in the race and on the betting screens.
 - 2026-12-09, #16: betting card deck (list plus card, variant B).
+- 2026-12-09, #17: TV screen, parade ring and onboarding copy (milestone 8).
 
 ---
 
@@ -72,7 +71,7 @@ _(newest last)_
 - [x] **Default: variant B (list plus card)**, with C's idea of odds always visible in the list. Reason: fastest to scan for tired Players at a party, and the list is already the fast path. If Rich has given a verdict on #11 by now, build that instead.
 - [x] Card front: portrait, name, odds, form, running-style icon, joke line. Back: stats in plain words, green or red against today's Going, one-line tip.
 - [x] Wire into the real Bet flow (place, change, cancel), replacing the current betting list.
-- [ ] Leave a comment on #11 saying it's superseded; Rich closes it.
+- [x] Leave a comment on #11 saying it's superseded; Rich closes it.
 
 ## E. Shared screen and onboarding (milestone 8, minus the playtest)
 - [x] TV mode: race and results laid out for the room, phones for betting.

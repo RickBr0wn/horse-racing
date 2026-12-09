@@ -279,68 +279,79 @@ export async function finishRaceAction(raceId: string): Promise<"done" | "not-ye
   return "done"
 }
 
-// Pay out a Race exactly once (the status update is the lock), apply
-// Bailouts, end the Game after the last Race, and tell every screen.
+// Settlement makes a few dozen small writes over Neon's WebSocket; Prisma's
+// 5 second default is tight on a slow night, so allow more before giving up.
+const SETTLE_TX = { maxWait: 10_000, timeout: 20_000 }
+
+// Pay out a Race exactly once, apply Bailouts, end the Game after the last
+// Race, and tell every screen. Every write happens in one transaction: if any
+// of them fails, none of them stick and the Race stays RACING, so the next
+// screen to finish simply tries again. The status update is the lock: a second
+// caller waits on that row, then finds it COMPLETE and does nothing.
 async function settleRace(raceId: string) {
-  const updated = await prisma.race.updateMany({
-    where: { id: raceId, status: "RACING" },
-    data: { status: "COMPLETE", completedAt: new Date() },
-  })
-  if (updated.count === 0) return
-
-  const race = await prisma.race.findUnique({
-    where: { id: raceId },
-    include: { game: { include: { players: true } }, bets: { include: { player: { include: { user: true } } } } },
-  })
-  if (!race) return
-
-  const simulation = race.horses as unknown as RaceSimulation
-  const balances: Record<string, number> = Object.fromEntries(race.game.players.map((p) => [p.id, p.balance]))
-  const settled: SettledBet[] = []
-
-  for (const bet of race.bets) {
-    let winPayout = 0
-    let placePayout = 0
-    if (!bet.passed) {
-      const horse = simulation.horses.find((h) => h.id === bet.horseId)
-      const position = simulation.finishOrder.indexOf(bet.horseId) + 1
-      if (horse) ({ winPayout, placePayout } = settleEachWay(bet.stake, horse.decimalOdds, position))
-      balances[bet.gamePlayerId] += winPayout + placePayout - bet.stake
-      await prisma.bet.update({ where: { id: bet.id }, data: { winPayout, placePayout, settled: true } })
-    }
-    settled.push({
-      gamePlayerId: bet.gamePlayerId, playerName: bet.player.user.name, horseId: bet.horseId,
-      stake: bet.stake, passed: bet.passed, winPayout, placePayout,
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.race.updateMany({
+      where: { id: raceId, status: "RACING" },
+      data: { status: "COMPLETE", completedAt: new Date() },
     })
-  }
+    if (updated.count === 0) return null
 
-  // Bailout for anyone who can no longer afford the minimum Stake, bettor or not
-  const bailedOut: string[] = []
-  for (const [id, balance] of Object.entries(balances)) {
-    if (needsBailout(balance, race.game.bailoutEnabled)) {
-      balances[id] = balance + BAILOUT_AMOUNT
-      bailedOut.push(id)
+    const race = await tx.race.findUnique({
+      where: { id: raceId },
+      include: { game: { include: { players: true } }, bets: { include: { player: { include: { user: true } } } } },
+    })
+    if (!race) return null
+
+    const simulation = race.horses as unknown as RaceSimulation
+    const balances: Record<string, number> = Object.fromEntries(race.game.players.map((p) => [p.id, p.balance]))
+    const settled: SettledBet[] = []
+
+    for (const bet of race.bets) {
+      let winPayout = 0
+      let placePayout = 0
+      if (!bet.passed) {
+        const horse = simulation.horses.find((h) => h.id === bet.horseId)
+        const position = simulation.finishOrder.indexOf(bet.horseId) + 1
+        if (horse) ({ winPayout, placePayout } = settleEachWay(bet.stake, horse.decimalOdds, position))
+        balances[bet.gamePlayerId] += winPayout + placePayout - bet.stake
+        await tx.bet.update({ where: { id: bet.id }, data: { winPayout, placePayout, settled: true } })
+      }
+      settled.push({
+        gamePlayerId: bet.gamePlayerId, playerName: bet.player.user.name, horseId: bet.horseId,
+        stake: bet.stake, passed: bet.passed, winPayout, placePayout,
+      })
     }
-  }
 
-  await Promise.all(
-    race.game.players
-      .filter((p) => balances[p.id] !== p.balance)
-      .map((p) => prisma.gamePlayer.update({ where: { id: p.id }, data: { balance: balances[p.id] } })),
-  )
+    // Bailout for anyone who can no longer afford the minimum Stake, bettor or not
+    const bailedOut: string[] = []
+    for (const [id, balance] of Object.entries(balances)) {
+      if (needsBailout(balance, race.game.bailoutEnabled)) {
+        balances[id] = balance + BAILOUT_AMOUNT
+        bailedOut.push(id)
+      }
+    }
 
-  // After the final Race the Game is over; the Host reveals the winner next
-  const gameComplete = race.raceNumber >= race.game.raceCount
-  if (gameComplete) {
-    await prisma.game.updateMany({ where: { id: race.gameId, status: "ACTIVE" }, data: { status: "COMPLETE" } })
-  }
+    // One after another: a transaction runs on a single connection anyway
+    for (const p of race.game.players) {
+      if (balances[p.id] !== p.balance) {
+        await tx.gamePlayer.update({ where: { id: p.id }, data: { balance: balances[p.id] } })
+      }
+    }
 
-  await pusher.trigger(channel(race.game.code), "race-completed", {
-    ...summariseRace(simulation, settled),
-    updatedBalances: balances,
-    bailedOut,
-    gameComplete,
-  })
+    // After the final Race the Game is over; the Host reveals the winner next
+    const gameComplete = race.raceNumber >= race.game.raceCount
+    if (gameComplete) {
+      await tx.game.updateMany({ where: { id: race.gameId, status: "ACTIVE" }, data: { status: "COMPLETE" } })
+    }
+
+    return {
+      code: race.game.code,
+      payload: { ...summariseRace(simulation, settled), updatedBalances: balances, bailedOut, gameComplete },
+    }
+  }, SETTLE_TX)
+
+  // Only after the commit: screens must never hear about a payout that rolled back
+  if (result) await pusher.trigger(channel(result.code), "race-completed", result.payload)
 }
 
 // Returns the Game, or an error message for the Host to see
