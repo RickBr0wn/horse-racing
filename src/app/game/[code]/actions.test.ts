@@ -37,7 +37,9 @@ const channelInfo = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/pusher", () => ({ pusher: { trigger, get: channelInfo } }))
 vi.mock("@/auth", () => ({ auth: async () => session.current }))
 
+process.env.AUTH_SECRET ??= "test-secret"
 const actions = await import("./actions")
+const { pairChannelFor } = await import("@/lib/tv-pairing-server")
 
 const HOST = { id: "u-host", email: "host@example.com" }
 const SAM = { id: "u-sam", email: "sam@example.com" }
@@ -516,11 +518,20 @@ describe("connecting a TV", () => {
     db.game.findUnique.mockResolvedValue(game())
   })
 
-  it("sends the TV showing that code into the Host's Game", async () => {
+  it("sends the TV showing that code into the Host's Game, on the code's secret channel", async () => {
     tvOn(true)
+    const channelName = pairChannelFor("KMTX")
     expect(await actions.connectTvAction("g1", " km-tx ")).toBeNull()
-    expect(channelInfo).toHaveBeenCalledWith({ path: "/channels/tv-pair-KMTX", params: {} })
-    expect(trigger).toHaveBeenCalledWith("tv-pair-KMTX", "paired", { gameCode: game().code })
+    expect(channelInfo).toHaveBeenCalledWith({ path: `/channels/${channelName}`, params: {} })
+    expect(trigger).toHaveBeenCalledWith(channelName, "paired", { gameCode: game().code })
+  })
+
+  it("says when Pusher can't be reached, rather than blaming the letters", async () => {
+    channelInfo.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("We couldn't reach the TV just now. Try again in a moment.")
+    channelInfo.mockRejectedValue(new Error("network down"))
+    expect(await actions.connectTvAction("g1", "KMTX")).toBe("We couldn't reach the TV just now. Try again in a moment.")
+    expect(trigger).not.toHaveBeenCalled()
   })
 
   it("only lets the Host do it", async () => {

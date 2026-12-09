@@ -3,7 +3,8 @@
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { pusher } from "@/lib/pusher"
-import { normalisePairCode, pairChannel } from "@/lib/tv-pairing"
+import { normalisePairCode } from "@/lib/tv-pairing"
+import { pairChannelFor } from "@/lib/tv-pairing-server"
 import { simulateStableRace, stableHistory } from "@/lib/race/simulate"
 import { type StableHorseStats } from "@/lib/race/stable"
 import { castStats, drawCast } from "@/lib/race/cast"
@@ -53,7 +54,8 @@ export async function startGameAction(gameId: string): Promise<string | null> {
 
 // The Host typed the code a TV is showing at /tv: send that TV into the Game.
 // Only the Host can, and only to a TV that's actually there, which Pusher
-// tells us by whether anyone is listening on that code's channel.
+// tells us by whether anyone is listening on that code's channel. The channel
+// name is secret (see tv-pairing-server.ts), so nobody else hears the Game code.
 export async function connectTvAction(gameId: string, typed: string): Promise<string | null> {
   const user = await getCurrentUser()
   if (!user) return "Sign in first."
@@ -64,11 +66,16 @@ export async function connectTvAction(gameId: string, typed: string): Promise<st
   if (!game) return "We can't find that Game."
   if (game.hostId !== user.id) return "Only the Host can connect a TV."
 
-  const info = await pusher.get({ path: `/channels/${pairChannel(code)}`, params: {} })
-  const { occupied } = info.ok ? ((await info.json()) as { occupied?: boolean }) : { occupied: false }
+  const channelName = pairChannelFor(code)
+  const info = await pusher.get({ path: `/channels/${channelName}`, params: {} }).catch(() => null)
+  if (!info?.ok) {
+    console.error("TV pairing: Pusher channel lookup failed", info?.status)
+    return "We couldn't reach the TV just now. Try again in a moment."
+  }
+  const { occupied } = (await info.json()) as { occupied?: boolean }
   if (!occupied) return `No TV is showing ${code}. Check the letters on the TV.`
 
-  await pusher.trigger(pairChannel(code), "paired", { gameCode: game.code })
+  await pusher.trigger(channelName, "paired", { gameCode: game.code })
   return null
 }
 

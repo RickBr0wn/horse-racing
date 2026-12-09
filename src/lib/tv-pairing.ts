@@ -19,4 +19,4 @@ export function normalisePairCode(input: string): string | null {
   return [...code].every((c) => PAIR_ALPHABET.includes(c)) ? code : null
 }
 
-export const pairChannel = (code: string) => `tv-pair-${code}`
+// The channel a code lives on is worked out on the server: see tv-pairing-server.ts

@@ -1,25 +1,25 @@
 "use client"
 
 // Shows this TV's pairing code and waits for the Host to type it in. The
-// server makes the first code for each visit, so every TV gets its own.
+// server makes the code and its secret channel name for each visit, so every
+// TV gets its own.
 import { useEffect, useState } from "react"
 import { getPusherClient } from "@/lib/pusher-client"
-import { newPairCode, pairChannel } from "@/lib/tv-pairing"
 
 const FRESH_FOR_MS = 15 * 60 * 1000 // a new code now and then, so an old one can't be reused
 
-export default function PairingCode({ initialCode }: { initialCode: string }) {
-  const [code, setCode] = useState(initialCode)
+export default function PairingCode({ code, channelName }: { code: string; channelName: string }) {
   const [joining, setJoining] = useState(false)
 
+  // A fresh code means a fresh visit: the server makes both halves
   useEffect(() => {
-    const timer = setInterval(() => setCode(newPairCode()), FRESH_FOR_MS)
-    return () => clearInterval(timer)
+    const timer = setTimeout(() => window.location.reload(), FRESH_FOR_MS)
+    return () => clearTimeout(timer)
   }, [])
 
   useEffect(() => {
     const pusher = getPusherClient()
-    const channel = pusher.subscribe(pairChannel(code))
+    const channel = pusher.subscribe(channelName)
     channel.bind("paired", (d: { gameCode: string }) => {
       if (!/^[A-Z0-9]{6}$/.test(d.gameCode)) return
       setJoining(true)
@@ -27,9 +27,9 @@ export default function PairingCode({ initialCode }: { initialCode: string }) {
     })
     return () => {
       channel.unbind_all()
-      pusher.unsubscribe(pairChannel(code))
+      pusher.unsubscribe(channelName)
     }
-  }, [code])
+  }, [channelName])
 
   if (joining) {
     return <p className="text-[clamp(1.5rem,3vw,3.5rem)] font-bold" role="status">Connected. Off to the races…</p>
