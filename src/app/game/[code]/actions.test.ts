@@ -13,18 +13,20 @@ const db = vi.hoisted(() => {
   const models = { user: model(), game: model(), gamePlayer: model(), race: model(), bet: model(), stableHorse: model() }
   // An interactive transaction runs its callback with a client; here, the same mocks.
   // inTx lets tests check which writes happened inside it.
-  const tx = { inTx: false }
+  const tx = { inTx: false, locked: false }
   // The row claim at the start of settlement (SELECT ... FOR UPDATE SKIP LOCKED)
   const $queryRaw = vi.fn()
-  const $transaction = vi.fn(async (fn: (client: typeof models & { $queryRaw: typeof $queryRaw }) => Promise<unknown>) => {
+  // The per-Game lock taken before creating a Stable
+  const $executeRaw = vi.fn(async () => { tx.locked = tx.inTx; return 1 })
+  const $transaction = vi.fn(async (fn: (client: typeof models & { $queryRaw: typeof $queryRaw; $executeRaw: typeof $executeRaw }) => Promise<unknown>) => {
     tx.inTx = true
     try {
-      return await fn({ ...models, $queryRaw })
+      return await fn({ ...models, $queryRaw, $executeRaw })
     } finally {
       tx.inTx = false
     }
   })
-  return { ...models, $transaction, $queryRaw, tx }
+  return { ...models, $transaction, $queryRaw, $executeRaw, tx }
 })
 const trigger = vi.hoisted(() => vi.fn())
 const session = vi.hoisted(() => ({ current: { user: { email: "host@example.com" } } as unknown }))
@@ -70,6 +72,7 @@ beforeEach(() => {
   for (const [name, model] of Object.entries(db)) {
     if (name === "$transaction" || name === "tx") continue
     if (name === "$queryRaw") { db.$queryRaw.mockReset(); continue }
+    if (name === "$executeRaw") { db.$executeRaw.mockClear(); db.tx.locked = false; continue }
     for (const fn of Object.values(model)) (fn as ReturnType<typeof vi.fn>).mockReset()
   }
   signInAs(SAM)
@@ -422,6 +425,34 @@ describe("opening betting", () => {
     const sent = payloadOf("betting-open")
     expect(sent.race.horses).toHaveLength(8)
     expect(JSON.stringify(sent)).not.toMatch(/finishPosition|finishOrder|ability|consistency|seed|script/)
+  })
+
+  const STABLE = Array.from({ length: 16 }, (_, i) => ({
+    id: `s${i}`, name: `Horse ${i}`, runningStyle: "stalker", stamina: "stayer", preferredGoing: "good",
+    ability: i / 16, consistency: 1,
+  }))
+
+  it("creates tonight's Stable once, inside a transaction, behind a lock per Game", async () => {
+    db.game.findUnique.mockResolvedValue(game())
+    db.race.findMany.mockResolvedValue([])
+    db.race.create.mockResolvedValue({ id: "r1" })
+    // No Stable yet, then none after taking the lock, then the new one
+    db.stableHorse.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]).mockResolvedValue(STABLE)
+    let createdInLockedTx = false
+    db.stableHorse.createMany.mockImplementation(async () => { createdInLockedTx = db.tx.inTx && db.tx.locked; return { count: 16 } })
+    expect(await actions.openBettingAction("g1")).toBeNull()
+    expect(db.stableHorse.createMany).toHaveBeenCalledTimes(1)
+    expect(createdInLockedTx).toBe(true)
+  })
+
+  it("a second caller waiting on the lock uses the Stable the first one made", async () => {
+    db.game.findUnique.mockResolvedValue(game())
+    db.race.findMany.mockResolvedValue([])
+    db.race.create.mockResolvedValue({ id: "r1" })
+    // Saw no Stable at first, but by the time it holds the lock there is one
+    db.stableHorse.findMany.mockResolvedValueOnce([]).mockResolvedValue(STABLE)
+    expect(await actions.openBettingAction("g1")).toBeNull()
+    expect(db.stableHorse.createMany).not.toHaveBeenCalled()
   })
 
   it("won't open a second Race while one is in progress", async () => {

@@ -49,6 +49,7 @@ _(newest last)_
 - 2026-12-09: Rich applied #20's migration; full-night e2e passes.
 - 2026-12-09, #24 (merged at Rich's request): welcome screens, with the cast galloping in and a lobby menu fronted by cast characters.
 - 2026-12-09, #25: sound (synthesised crowd, hooves, bell, fanfare, browser-voice commentator; TV on, phones off).
+- 2026-12-09, #26: final review fixes (Stable created once behind a per-Game lock; odds ladder below 6/4), roadmap and handoff updated. Loop complete.
 
 ---
 
@@ -90,12 +91,12 @@ _(newest last)_
 
 ## F. Polish and hardening
 - [x] Settle a Race in one database transaction (status, payouts, Balances), so a crash midway can't leave it half paid. Raised in #17's review. (#18)
-- [x] End-to-end smoke test of a full night (Host plus 3 Players, all Races, a Bailout, a Bet change, a refresh mid-Race, game end). (#19; the bug it found is fixed in #20, waiting on a migration)
+- [x] End-to-end smoke test of a full night (Host plus 3 Players, all Races, a Bailout, a Bet change, a refresh mid-Race, game end). (#19; the bug it found is fixed in #20, migration applied)
 - [x] Accessibility pass: contrast on the dark green UI, focus states, screen-reader labels on odds and Bet buttons, tap targets at least 44px. (#21)
 - [x] Copy pass: every screen in the game's voice, no em dashes, canonical domain terms. (#22)
 - [x] Visual consistency pass: spacing, type scale and colours across lobby, betting, race, results, leaderboard and winner screens. (#23)
 - [x] Sound (#25, Rich: "sound is important", so no longer optional; includes a commentator voice): crowd noise building into the slow-motion finish, off by default on phones, with a mute control.
-- [ ] Final review: run `/code-review` at high effort over everything since `main`, fix what's real.
+- [x] Final review: run `/code-review` at high effort over everything since `main`, fix what's real. (#26: Stable creation behind a per-Game lock; odds ladder below 6/4 so favourites carry the margin)
 
 ## Done
 When every box above is ticked, update ROADMAP.md and HANDOFF.md, list what's waiting on Rich (unmerged PRs and why, migrations, the 8 remaining horses, playtests), and stop the loop.

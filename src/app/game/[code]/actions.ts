@@ -84,18 +84,22 @@ export async function openBettingAction(gameId: string): Promise<string | null> 
   return null
 }
 
-// Tonight's Stable: 16 of the fixed cast, created the first time betting opens. createMany with
-// skipDuplicates plus the unique (gameId, name) means a double tap can't make
-// two Stables. Hidden stats stay here, server-side.
+// Tonight's Stable: 16 of the fixed cast, created the first time betting
+// opens. Two calls at once (a double tap, a retry) would each draw their own
+// random 16, so the check and the insert run in one transaction behind a lock
+// per Game: the second call waits, then finds the first call's Stable.
+// Hidden stats stay here, server-side.
 async function ensureStable(gameId: string): Promise<StableHorseStats[]> {
   const existing = await prisma.stableHorse.findMany({ where: { gameId } })
   if (existing.length > 0) return existing.map(toStats)
-  const rand = createRng(Math.floor(Math.random() * 2 ** 31))
-  await prisma.stableHorse.createMany({
-    data: castStats(rand, drawCast(rand)).map((h) => ({ gameId, ...h })),
-    skipDuplicates: true,
-  })
-  return (await prisma.stableHorse.findMany({ where: { gameId } })).map(toStats)
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${gameId}))`
+    const already = await tx.stableHorse.findMany({ where: { gameId } })
+    if (already.length > 0) return already.map(toStats)
+    const rand = createRng(Math.floor(Math.random() * 2 ** 31))
+    await tx.stableHorse.createMany({ data: castStats(rand, drawCast(rand)).map((h) => ({ gameId, ...h })) })
+    return (await tx.stableHorse.findMany({ where: { gameId } })).map(toStats)
+  }, SETTLE_TX)
 }
 
 function toStats(h: { id: string; name: string; runningStyle: string; stamina: string; preferredGoing: string; ability: number; consistency: number }): StableHorseStats {

@@ -1,18 +1,21 @@
-# Handoff: resume here (written 2026-12-09, late)
+# Handoff: resume here (updated 2026-12-09, evening)
 
 ## Where things stand
-- **Merged to main:** race engine v2 (#5), roadmap (#6), milestone 1 core loop (#7), milestone 2 finish the night (#8), milestones 4 and 5 Stable and stats engine (#10).
-- **Database:** all migrations applied, including `StableHorse`. Migrations now run over `DIRECT_URL`, Neon's direct connection rather than the pooler (see `prisma.config.ts`).
+- **The game is release-ready apart from playtests and the last 8 horses.** All milestones are built and merged (see `docs/ROADMAP.md`). The unattended loop in `docs/LOOP_PLAN.md` finished: CI (#12), settlement in one transaction (#18), a full-night end-to-end test (#19, #20), accessibility (#21), copy (#22), a consistent look (#23), welcome screens (#24), sound with a commentator (#25), and a final review (#26).
+- **Database:** all migrations applied, including `winnerRevealedAt` (#20). Migrations run over `DIRECT_URL`, Neon's direct connection rather than the pooler (see `prisma.config.ts`).
 - **Draft prototypes (never merge; they're the record):** #4 race animation, #9 Stable balance simulator, #11 card deck.
+- **Tests:** `pnpm test` (unit, runs in CI) and `pnpm e2e` (Playwright, local only: it uses the dev database and Pusher).
 
 ## Waiting on Rich
-1. **Character art (milestone 7):** generate horses 3 to 20 with ChatGPT. Instructions below.
-2. **Card deck verdict (milestone 6):** try `/prototype/card-deck` on #11's Vercel preview on a phone. Pick A (swipe deck), B (list + card) or C (carousel), or say which bits to combine.
-3. **Playtest #1 (milestone 3):** a full night with real people, whenever it can happen.
+1. **Playtests (milestones 3 and 8):** a full night with real people, one TV and everyone on phones. Try the sound on the actual TV: the commentator uses the browser's built-in voice, which varies a lot by device.
+2. **Character art:** horses 13 (Turkey Trot) to 20 still to draw. Instructions below. Until then those horses show placeholders.
+3. **A real commentator voice (optional, costs money):** a paid AI voice (ElevenLabs or OpenAI text-to-speech) would sound like a proper racecaller. Only `src/lib/sound/voice.ts` changes.
+4. **Stray `public/artwork/` folder:** an older Copper Kettle export, untracked. Check you don't need it, then delete it.
+5. **Branch protection:** not available on a private repo on GitHub's free plan. Options: make the repo public, GitHub Pro (about $4 a month), or live without it.
 
 ## Character art: how to continue
 1. Open the ChatGPT chat that drew Copper Kettle. It must be the same chat, so it keeps the style.
-2. Work down `docs/art/stable-prompts.md`, starting at **3. Iron Duke**. Each horse takes two messages: the main prompt (running pose only), then the follow-up (portrait only). Asking for both in one message makes ChatGPT combine them.
+2. Work down `docs/art/stable-prompts.md`, starting at **13. Turkey Trot**. Each horse takes two messages: the main prompt (running pose only), then the follow-up (portrait only). Asking for both in one message makes ChatGPT combine them.
 3. Save each result as `<name>-run.png` and `<name>-portrait.png` in one folder.
 4. Paste them to Claude every 3 or 4 horses for checking. Claude checks each against the rules below and either approves it or gives the exact line to send ChatGPT to fix it.
 
@@ -23,9 +26,8 @@
 - the face looks angry
 - the image isn't square
 
-### Approved so far (style reference, in `docs/art/approved/`)
-1. **Copper Kettle:** hero and the style reference for every other horse.
-2. **Silver Arrow:** approved, but his pose came out flatter than Copper Kettle's. That's why every prompt now insists on the pose.
+### Approved so far (in `docs/art/approved/`)
+Horses 1 to 12 in the table below. **Copper Kettle** is the hero and the style reference for every other horse. Carry on from **13. Turkey Trot**.
 
 ### Art direction (decided, Claude is art director)
 - **Style A:** bold dark brown outline, flat colours, one hard-edged shadow tone, and a thick cream sticker border so the horses stand out on the dark green UI. Rejected: B (no outline, the mane merges into the body when small), C (texture turns to noise when small), D (glossy, looks like a generic mobile game).
@@ -69,22 +71,6 @@ What `pnpm art` does, for each pair:
 - crops to the character and fits it into a fixed canvas (run 640x512, portrait 384x384), so every horse is the same size
 - exports compressed WebP (about 70 KB per horse)
 - saves `<slug>-cloth.webp`: the cyan saddle cloth in white, with its shading, so code can recolour it to the lane colour. If it prints "no saddle cloth found", the cloth isn't flat cyan: redo the art.
-
-## What Claude builds once the art is in (milestone 7, branch `feature/m7-character-art`)
-1. **A processing script** for every image (done: `pnpm art`, see above):
-   - make the horse fully solid (the ChatGPT PNGs are only about 95% opaque) and remove the faint haze of specks around the border
-   - crop to the character and scale every horse to the same size
-   - find the cyan saddle cloth so it can be recoloured to the lane colour
-   - export compressed WebP files to `public/art/stable/`
-2. **The fixed cast in code:**
-   - the 20 characters with their fixed Running Style and Stamina
-   - the Stable draws 16 of them per Game
-   - the existing `StableHorse` table already stores the name, so no migration is expected
-3. **Swap in the art:**
-   - the running images replace the SVG placeholder runners in the chase cam
-   - the portraits go on the betting list and the cards
-   - the expression overlays are drawn in code
-4. **The card deck:** build the winning variant from #11 with the real portraits, then close #11.
 
 ## Other notes
 - **Next.js 16.2.9:** read `node_modules/next/dist/docs/` before writing Next code.
