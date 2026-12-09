@@ -1,6 +1,8 @@
 import { auth } from "@/auth"
 import { redirect } from "next/navigation"
 import Link from "next/link"
+import { ui } from "@/app/ui"
+import GallopStrip from "@/app/components/GallopStrip"
 
 export default async function HomePage() {
   let session = null
@@ -13,28 +15,25 @@ export default async function HomePage() {
   if (session) redirect("/lobby")
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-emerald-950 px-4">
-      <div className="text-center">
-        <span className="text-7xl">🏇</span>
-        <h1 className="mt-6 text-4xl font-bold text-white tracking-tight">Race Night</h1>
-        <p className="mt-3 text-emerald-300 text-lg max-w-sm mx-auto">
-          Bet fake money on simulated horse races with friends and family.
+    <main className="min-h-screen bg-emerald-950 flex flex-col">
+      <GallopStrip />
+      {/* Bottom-weighted: the buttons sit where a thumb reaches */}
+      <div className="flex-1 flex flex-col justify-end w-full max-w-sm mx-auto px-5 pb-10 pt-6">
+        <h1 className="font-display text-6xl leading-[0.95] text-amber-300 drop-shadow-[0_3px_0_rgba(0,0,0,0.35)]">
+          Race Night
+        </h1>
+        <p className="mt-4 text-lg leading-snug text-emerald-50 max-w-[30ch]">
+          Pick a horse, bet pretend pounds and cheer the whole room home.
         </p>
-        <p className="mt-2 text-emerald-400 text-sm">No real money. Just bragging rights.</p>
-        <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-          <Link
-            href="/auth/register"
-            className="px-6 py-3 bg-amber-400 hover:bg-amber-300 text-emerald-950 font-bold rounded-xl transition-colors"
-          >
+        <div className="mt-8 space-y-3">
+          <Link href="/auth/register" className={`${ui.primaryButton} flex items-center justify-center text-lg`}>
             Create account
           </Link>
-          <Link
-            href="/auth/login"
-            className="px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl transition-colors"
-          >
+          <Link href="/auth/login" className={`${ui.secondaryButton} w-full min-h-12 flex items-center justify-center font-semibold`}>
             Sign in
           </Link>
         </div>
+        <p className="mt-5 text-sm text-emerald-300">No real money, ever. Just bragging rights.</p>
       </div>
     </main>
   )
