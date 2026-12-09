@@ -6,6 +6,7 @@ import { useEffect, useState } from "react"
 import { getPusherClient } from "@/lib/pusher-client"
 import { startGameAction } from "../actions"
 import { formatMoney } from "@/lib/format"
+import { ui } from "@/app/ui"
 
 type Player = { id: string; userId: string; name: string }
 
@@ -95,7 +96,7 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
           </div>
           <button
             onClick={copyCode}
-            className="min-h-11 px-5 bg-white/20 hover:bg-white/30 text-white text-sm rounded-lg transition-colors"
+            className="min-h-11 px-5 bg-white/20 hover:bg-white/30 text-white text-sm rounded-xl transition-colors"
           >
             {copied ? "Copied!" : "Copy code"}
           </button>
@@ -166,14 +167,14 @@ export default function LobbyPanel({ game, initialPlayers, currentUserId, curren
         {isHost && (
           <div className="space-y-3">
             {error && (
-              <p className="text-sm text-red-300 bg-red-900/30 border border-red-700 rounded-lg px-4 py-3 text-center">
+              <p className={`${ui.error} text-center`}>
                 {error}
               </p>
             )}
             <button
               onClick={handleStart}
               disabled={starting || players.length < (process.env.NEXT_PUBLIC_SOLO_START === 'true' ? 1 : 2)}
-              className="w-full py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 disabled:cursor-not-allowed text-emerald-950 font-bold rounded-xl transition-colors text-lg"
+              className={`${ui.primaryButton} text-lg`}
             >
               {starting ? "Starting…" : "Start Race Night 🏇"}
             </button>

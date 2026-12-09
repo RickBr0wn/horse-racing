@@ -148,7 +148,7 @@ export default function HorseCardSheet({ horse, number, conditions, onBack, onCl
 function Stat({ label, value, fit }: { label: string; value: React.ReactNode; fit?: Fit }) {
   return (
     <span className="block">
-      <span className="block text-stone-600 text-sm uppercase tracking-wide">{label}</span>
+      <span className="block text-stone-600 text-sm uppercase tracking-widest">{label}</span>
       <span className={`block text-2xl font-bold leading-tight ${fit ? FIT_TEXT[fit] : ""}`}>
         {value}
         {fit && FIT_WORD[fit] && <span className="ml-2 text-base font-medium">({FIT_WORD[fit]})</span>}
