@@ -1,0 +1,100 @@
+# Roadmap
+
+The order we're working in. Update it as milestones land: tick items, add the PR number, move dates.
+Sizes: **S** = one evening, **M** = a few sessions, **L** = a week or more. Each milestone is one or more PRs.
+
+**Guiding idea:** the race is the payoff, and betting should be a real decision. Horses you know, stats that matter, a race that tells their story.
+
+| # | Milestone | Size | Depends on | Status |
+|---|---|---|---|---|
+| 0 | Race engine v2 (scripts, chase cam, slow-mo) | L | | ✅ Done (#4 prototype, #5) |
+| 1 | Make the core loop solid | M | | ⬜ Next |
+| 2 | Finish the night (game end, leaderboard, change Bet) | M | 1 | ⬜ |
+| 3 | 🎄 Playtest #1 with real people | S | 2 | ⬜ |
+| 4 | Design the Stable and stats (decide, then simulate) | M | 3 | ⬜ |
+| 5 | Build the Stable and stats engine | L | 4 | ⬜ |
+| 6 | Betting card deck: prototype, then build | M | 5 | ⬜ |
+| 7 | Character art | L | style guide, runs in parallel | ⬜ |
+| 8 | Shared-screen polish and playtest #2 | M | 5, 6, 7 | ⬜ |
+
+Milestones 1 to 3 give us a **complete, playable game** with today's horses. Everything after that makes the bets meaningful.
+
+---
+
+## 1. Make the core loop solid (M)
+Bugs found in the project review. These would bite during a real game.
+
+- [ ] Refreshing after a result loses it: the race page only loads unfinished Races, so everyone drops back to "waiting". The Host button also always says "Race 1", and after the final Race it errors.
+- [ ] Double-tap duplicates: nothing in the database stops two Bets per Player per Race, or two Races with the same number. Add unique constraints and atomic status changes.
+- [ ] `completeRaceAction` doesn't check the caller is in the Game.
+- [ ] Bailout gap: a Player left below the £10 minimum (but above £0) is stuck for the rest of the night.
+- [ ] Outsider odds include 33/1, but CONTEXT.md says 10/1 to 25/1. Fix one of them.
+- [ ] Clear the remaining lint errors.
+
+**Done when:** a full night can be played with refreshes and double-taps and nothing breaks.
+
+## 2. Finish the night (M)
+The rest of Phase 1 from PLAN.md.
+
+- [ ] Game End: set the Game to `COMPLETE`, fire a `game-ended` event, winner screen with confetti, final standings.
+- [ ] Leaderboard button available at any time.
+- [ ] Change or cancel a Bet while the Betting Window is open (CONTEXT.md promises this).
+- [ ] Results and leaderboard readable on the shared screen.
+
+**Done when:** a Game runs from Lobby to winner screen with no dead ends.
+
+## 3. 🎄 Playtest #1 (S)
+- [ ] Play a full night with friends or family: one TV, everyone on phones.
+- [ ] Write down what was confusing, what dragged, and what got a reaction.
+- [ ] Feed the findings into milestones 4 to 8 before starting them.
+
+## 4. Design the Stable and stats (M)
+Decide before building. This changes the domain model, so the decisions go into CONTEXT.md and a new ADR.
+
+- [ ] **Stable:** a recurring set of about 16 to 20 characters per Game; each horse runs several times a night, so form builds up. (Permanent cast across Games stays in the backlog.)
+- [ ] **Stats in plain words:** running style (front-runner, closer, mid-pack), stamina, preferred going, consistency.
+- [ ] **Race conditions:** the going (firm to heavy) and maybe distance, set per Race.
+- [ ] **Odds with blind spots:** the bookie prices from the same information but misses some things, so reading the card can find value.
+- [ ] **Skill against luck:** reading the card gives a noticeable edge, never a guarantee. Upsets keep happening.
+- [ ] **Logic prototype:** simulate thousands of races to tune the numbers until the above holds.
+- [ ] Update CONTEXT.md (Field, new terms: Stable, Going, Running Style, Form), and write an ADR.
+
+**Done when:** the numbers are tuned in simulation and the domain docs are updated.
+
+## 5. Build the Stable and stats engine (L)
+- [ ] Horse model and database migration (Stable per Game).
+- [ ] Stats and conditions drive the finish order.
+- [ ] Odds priced from the stats, blind spots included.
+- [ ] **Scripts match running style:** closers get comeback scripts, front-runners with poor stamina get "leader fades". The card and the race tell the same story.
+- [ ] Form tracked across the night.
+- [ ] Tests covering the targets from milestone 4.
+
+## 6. Betting card deck (M)
+- [ ] UI prototype with 2 or 3 versions to try on a phone: (A) swipe right to shortlist, then compare the shortlist; (B) plain list, tap a horse for its card; (C) sideways carousel with the odds always visible.
+- [ ] Verdict, then build the winner.
+- [ ] Card front: art, name, odds, form, running-style icon, a joke line. Flip side: stats in plain words and a tip.
+- [ ] Fast path for people who don't want to read: jump straight to a list.
+- [ ] Riders only if they affect the result. Otherwise a fun line on the horse's card.
+
+## 7. Character art (L, made with Claude and ChatGPT, runs in parallel)
+- [ ] Style guide: one hero character finished first and used as the reference for every other character.
+- [ ] Format spec: what the code needs (run cycle frames or separate parts, sizes, card portrait, head-only icon).
+- [ ] The full Stable, matching the style guide.
+- [ ] Replace the SVG placeholder runners and add the card art.
+
+Can start at any time. It only needs to be ready by milestone 8.
+
+## 8. Shared-screen polish and playtest #2 (M)
+- [ ] TV mode: race and results laid out for the room; phones for betting.
+- [ ] Parade ring on the TV during the Betting Window.
+- [ ] Onboarding copy, and making clear no real money is involved.
+- [ ] Playtest #2, compared against the notes from playtest #1.
+
+---
+
+## Backlog (not scheduled)
+- Sound: race-call audio, crowd noise building into the slow-motion finish.
+- Permanent cast with lifetime form and stats across Games.
+- Secret tips: some Players privately get inside information.
+- More bet types (deferred in PLAN.md).
+- Shareable winner card.

@@ -10,6 +10,8 @@ Read `CONTEXT.md` before writing any code. Use the canonical terms there (Game, 
 
 Read `docs/adr/` for architectural decisions that must not be revisited without a new ADR.
 
+Read `docs/ROADMAP.md` for current priorities and the order of work. Tick items and add PR numbers there as milestones land. `PLAN.md` is the original Phase 1 plan; the roadmap supersedes its build sequence.
+
 ## Stack
 
 - **Framework**: Next.js App Router, TypeScript
