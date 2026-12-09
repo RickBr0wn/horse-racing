@@ -5,6 +5,7 @@ import RaceRoom from "./components/RaceRoom"
 import type { RaceSimulation } from "@/lib/race/types"
 import { planInputFrom, type RacePlanInput } from "@/lib/race/race-plan"
 import { summariseRace, toPublicHorse, type PublicHorse } from "@/lib/race/settlement"
+import type { Conditions } from "@/lib/race/stable"
 import type { ResultData } from "./components/RaceRoom"
 import type { BetHistoryEntry } from "./components/BettingHistory"
 
@@ -54,7 +55,9 @@ export default async function RacePage({ params }: Props) {
     passed: boolean
   }
 
-  let initialRace: { id: string; raceNumber: number; status: string; horses: PublicHorse[] } | null = null
+  let initialRace: {
+    id: string; raceNumber: number; status: string; horses: PublicHorse[]; conditions: Conditions | null
+  } | null = null
   let initialBettedIds: string[] = []
   let initialBetSummaries: BetSummary[] | null = null
   let initialRunningRace: { plan: RacePlanInput; elapsedMs: number } | null = null
@@ -70,6 +73,7 @@ export default async function RacePage({ params }: Props) {
       raceNumber: currentRace.raceNumber,
       status: currentRace.status,
       horses: publicHorses,
+      conditions: simulation.conditions ?? null,
     }
 
     // Refreshing mid-race rejoins the animation at the right moment

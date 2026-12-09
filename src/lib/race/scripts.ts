@@ -10,7 +10,9 @@
 // Positive = further ahead. 0.01 is roughly half a length on screen.
 import { between, pickWith, type Rng } from "./rng"
 
-export type ScriptContext = { n: number; rand: Rng }
+// styles: each runner's running style by finishing rank, when the Race came
+// from the Stable. Lets the story match the card (front-runners lead and fade).
+export type ScriptContext = { n: number; rand: Rng; styles?: (string | null)[] }
 
 export type ScriptResult = {
   // finishing rank (0 = winner) -> offsets at the six keyframes
@@ -27,7 +29,16 @@ export type RaceScript = {
 }
 
 // Rank of an "also-ran" chosen at random from the back half of the finish order
-const backHalfRank = ({ n, rand }: ScriptContext) => Math.floor(between(rand, Math.ceil(n / 2), n))
+// Prefers a front-runner, so the horse that leads early and fades is one the
+// card said would go off fast.
+const backHalfRank = ({ n, rand, styles }: ScriptContext) => {
+  const r = rand()
+  const front = styles
+    ? Array.from({ length: n }, (_, i) => i).filter((i) => i >= Math.ceil(n / 2) && styles[i] === "front-runner")
+    : []
+  if (front.length > 0) return front[Math.floor(r * front.length)]
+  return Math.floor(Math.ceil(n / 2) + r * (n - Math.ceil(n / 2)))
+}
 
 const FADER = [0.022, 0.05, 0.062, 0.06, 0.03, -0.01]
 const STORMER = [-0.012, -0.045, -0.065, -0.05, -0.005, 0.04]
@@ -189,4 +200,32 @@ export function pickScript(rand: Rng): RaceScript {
     if (r <= 0) return s
   }
   return pickWith(rand, SCRIPTS)
+}
+
+// How much more (or less) likely each script is, given who finished where.
+// Closers win from behind, front-runners win from the front. Unlisted = 1.
+const WINNER_STYLE_WEIGHTS: Record<string, Record<string, number>> = {
+  closer: { comeback: 3, "slow-start": 2, "caught-on-the-line": 2, "wire-to-wire": 0.2, "holds-on": 0.3, "comeback-fails": 0.5 },
+  "front-runner": { "wire-to-wire": 3, "holds-on": 2.5, "comeback-fails": 2, comeback: 0.2, "slow-start": 0.2, "caught-on-the-line": 0.3 },
+}
+
+// Picks a script that fits the card. styles is by finishing rank.
+export function pickScriptFor(rand: Rng, styles: (string | null)[]): RaceScript {
+  const n = styles.length
+  const hasLateFader = styles.some((st, i) => i >= Math.ceil(n / 2) && st === "front-runner")
+  const weightOf = (s: RaceScript) => {
+    let w = s.weight * (WINNER_STYLE_WEIGHTS[styles[0] ?? ""]?.[s.key] ?? 1)
+    if (s.key === "caught-on-the-line" && styles[1] === "front-runner") w *= 2
+    if (s.key === "comeback-fails" && styles[1] === "closer") w *= 2
+    if (s.key === "place-thief" && styles[2] === "closer") w *= 2.5
+    if ((s.key === "leader-fades" || s.key === "two-leaders-fade") && hasLateFader) w *= 2
+    return w
+  }
+  const total = SCRIPTS.reduce((sum, s) => sum + weightOf(s), 0)
+  let r = rand() * total
+  for (const s of SCRIPTS) {
+    r -= weightOf(s)
+    if (r <= 0) return s
+  }
+  return SCRIPTS[SCRIPTS.length - 1]
 }

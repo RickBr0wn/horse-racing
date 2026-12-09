@@ -18,6 +18,7 @@ export type RacePlanInput = {
   finishOrder: string[] // horse ids, 1st to last
   script: string
   seed: number
+  styles?: (string | null)[] // running style by finishing rank, for Stable Races
 }
 
 export type RacePlan = RacePlanInput & {
@@ -27,8 +28,23 @@ export type RacePlan = RacePlanInput & {
 }
 
 // Races stored before Race Scripts existed have no script or seed
-export function planInputFrom(sim: { finishOrder: string[]; script?: string; seed?: number }): RacePlanInput {
-  return { finishOrder: sim.finishOrder, script: sim.script ?? FALLBACK_SCRIPT, seed: sim.seed ?? 1 }
+export function planInputFrom(sim: {
+  finishOrder: string[]
+  script?: string
+  seed?: number
+  horses?: { id: string; runningStyle?: string }[]
+}): RacePlanInput {
+  const input: RacePlanInput = { finishOrder: sim.finishOrder, script: sim.script ?? FALLBACK_SCRIPT, seed: sim.seed ?? 1 }
+  const styleOf = new Map((sim.horses ?? []).map((h) => [h.id, h.runningStyle ?? null]))
+  if ([...styleOf.values()].some(Boolean)) input.styles = sim.finishOrder.map((id) => styleOf.get(id) ?? null)
+  return input
+}
+
+// Early-race shape by running style: front-runners go off fast, closers sit
+// at the back. Fades to nothing by the business end; scripts override it.
+const STYLE_SHAPE: Record<string, number[]> = {
+  "front-runner": [0.014, 0.02, 0.014, 0.005, 0, 0],
+  closer: [-0.014, -0.02, -0.014, -0.005, 0, 0],
 }
 
 // The front of the field: accelerates out of the stalls, then cruises. front(1) = 1.
@@ -85,7 +101,12 @@ export function buildRacePlan(input: RacePlanInput): RacePlan {
     return spread.map((s, k) => s * ((rand() * 2 - 1) * (1 - settle[k]) + ordered * settle[k]))
   })
 
-  const story = script.build({ n, rand })
+  input.styles?.forEach((style, rank) => {
+    const shape = style ? STYLE_SHAPE[style] : undefined
+    if (shape) offsets[rank] = offsets[rank].map((v, k) => v + shape[k])
+  })
+
+  const story = script.build({ n, rand, styles: input.styles })
   const intensity = between(rand, 0.85, 1.15)
   for (const [rank, row] of Object.entries(story.offsets)) {
     const r = Number(rank)

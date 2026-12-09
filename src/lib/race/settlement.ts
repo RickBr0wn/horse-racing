@@ -6,9 +6,13 @@ export const BAILOUT_AMOUNT = 5000 // £50
 
 // What a Player may see about a horse before the race is run. An explicit
 // allow-list, so finishPosition can never leak while the Betting Window is open.
-export type PublicHorse = Pick<Horse, "id" | "name" | "colour" | "odds" | "decimalOdds">
-export function toPublicHorse({ id, name, colour, odds, decimalOdds }: Horse): PublicHorse {
-  return { id, name, colour, odds, decimalOdds }
+export type PublicHorse = Pick<
+  Horse,
+  "id" | "name" | "colour" | "odds" | "decimalOdds" | "runningStyle" | "stamina" | "preferredGoing" | "form"
+>
+export function toPublicHorse(h: Horse): PublicHorse {
+  const { id, name, colour, odds, decimalOdds, runningStyle, stamina, preferredGoing, form } = h
+  return { id, name, colour, odds, decimalOdds, runningStyle, stamina, preferredGoing, form }
 }
 
 // Each-way: half the Stake on Win, half on Place. Place pays 1/4 of the win

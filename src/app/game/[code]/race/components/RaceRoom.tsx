@@ -14,14 +14,17 @@ import RaceTrack from "./RaceTrack"
 import ResultsPanel from "./ResultsPanel"
 import BettingHistory, { type BetHistoryEntry } from "./BettingHistory"
 import type { RacePlanInput } from "@/lib/race/race-plan"
-import { BAILOUT_AMOUNT, finalStandings, type HorseFinish, type ResultSummary, type Standing } from "@/lib/race/settlement"
+import {
+  BAILOUT_AMOUNT, finalStandings, type HorseFinish, type PublicHorse, type ResultSummary, type Standing,
+} from "@/lib/race/settlement"
+import type { Conditions } from "@/lib/race/stable"
 
-type HorsePublic = { id: string; name: string; colour: string; odds: string; decimalOdds: number }
+type HorsePublic = PublicHorse
 type BetSummary = {
   gamePlayerId: string; playerName: string; horseId: string; horseName: string
   horseOdds: string; stake: number; passed: boolean
 }
-type RaceData = { id: string; raceNumber: number; status: string; horses: HorsePublic[] }
+type RaceData = { id: string; raceNumber: number; status: string; horses: HorsePublic[]; conditions?: Conditions | null }
 type Player = { id: string; userId: string; name: string; balance: number }
 type RunningRace = { plan: RacePlanInput; elapsedMs: number }
 export type ResultData = {
@@ -295,6 +298,7 @@ export default function RaceRoom({
             <BettingPanel
               raceId={race.id}
               horses={race.horses}
+              conditions={race.conditions}
               playerBalance={myBalance}
               myBet={myBet}
               onMyBetChange={setMyBet}

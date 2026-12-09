@@ -3,7 +3,10 @@
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import { pusher } from "@/lib/pusher"
-import { simulateRace } from "@/lib/race/simulate"
+import { simulateStableRace, stableHistory } from "@/lib/race/simulate"
+import { STABLE_SIZE, makeStableStats, type StableHorseStats } from "@/lib/race/stable"
+import { HORSE_NAMES } from "@/lib/race/names"
+import { createRng } from "@/lib/race/rng"
 import type { RaceSimulation } from "@/lib/race/types"
 import { planInputFrom } from "@/lib/race/race-plan"
 import {
@@ -56,13 +59,13 @@ export async function openBettingAction(gameId: string): Promise<string | null> 
   if (game.hostId !== user.id) return "Only the host can open betting."
   if (game.status !== "ACTIVE") return "Game is not active."
 
-  const existingRaces = await prisma.race.findMany({ where: { gameId } })
+  const existingRaces = await prisma.race.findMany({ where: { gameId }, orderBy: { raceNumber: "asc" } })
   if (existingRaces.some((r) => r.status !== "COMPLETE")) return "A race is already in progress."
   const raceNumber = existingRaces.length + 1
   if (raceNumber > game.raceCount) return "All races have been run."
 
-  const usedNames = existingRaces.flatMap((r) => (r.horses as unknown as RaceSimulation).horses.map((h) => h.name))
-  const simulation = simulateRace(usedNames)
+  const stable = await ensureStable(gameId)
+  const simulation = simulateStableRace(stable, stableHistory(existingRaces))
 
   let raceId: string
   try {
@@ -76,9 +79,33 @@ export async function openBettingAction(gameId: string): Promise<string | null> 
   }
 
   await pusher.trigger(channel(game.code), "betting-open", {
-    race: { id: raceId, raceNumber, horses: simulation.horses.map(toPublicHorse) },
+    race: { id: raceId, raceNumber, horses: simulation.horses.map(toPublicHorse), conditions: simulation.conditions ?? null },
   })
   return null
+}
+
+// Tonight's Stable, created the first time betting opens. createMany with
+// skipDuplicates plus the unique (gameId, name) means a double tap can't make
+// two Stables. Hidden stats stay here, server-side.
+async function ensureStable(gameId: string): Promise<StableHorseStats[]> {
+  const existing = await prisma.stableHorse.findMany({ where: { gameId } })
+  if (existing.length > 0) return existing.map(toStats)
+  const rand = createRng(Math.floor(Math.random() * 2 ** 31))
+  const names = [...HORSE_NAMES].sort(() => rand() - 0.5).slice(0, STABLE_SIZE)
+  await prisma.stableHorse.createMany({
+    data: makeStableStats(rand, names).map((h) => ({ gameId, ...h })),
+    skipDuplicates: true,
+  })
+  return (await prisma.stableHorse.findMany({ where: { gameId } })).map(toStats)
+}
+
+function toStats(h: { id: string; name: string; runningStyle: string; stamina: string; preferredGoing: string; ability: number; consistency: number }): StableHorseStats {
+  return {
+    ...h,
+    runningStyle: h.runningStyle as StableHorseStats["runningStyle"],
+    stamina: h.stamina as StableHorseStats["stamina"],
+    preferredGoing: h.preferredGoing as StableHorseStats["preferredGoing"],
+  }
 }
 
 async function recordBet(
