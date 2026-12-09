@@ -38,6 +38,7 @@ _(newest last)_
 - 2026-12-09, #13: art pipeline (`pnpm art`) and approved horses 1 to 12.
 - 2026-12-09, #14: fixed cast of 20 characters (ADR 0003).
 - 2026-12-09, #15: character art in the race and on the betting screens.
+- 2026-12-09, #16: betting card deck (list plus card, variant B).
 
 ---
 
@@ -72,9 +73,9 @@ _(newest last)_
 - [ ] Leave a comment on #11 saying it's superseded; Rich closes it.
 
 ## E. Shared screen and onboarding (milestone 8, minus the playtest)
-- [ ] TV mode: race and results laid out for the room, phones for betting.
-- [ ] Parade ring on the TV during the Betting Window: the Field walking round, with odds.
-- [ ] Onboarding copy: how to join, how each-way works, clear that no real money is involved.
+- [x] TV mode: race and results laid out for the room, phones for betting.
+- [x] Parade ring on the TV during the Betting Window: the Field walking round, with odds.
+- [x] Onboarding copy: how to join, how each-way works, clear that no real money is involved.
 - [ ] Playtest #2 stays unticked in ROADMAP.md (needs Rich and real people).
 
 ## F. Polish and hardening

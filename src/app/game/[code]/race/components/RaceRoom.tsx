@@ -231,6 +231,11 @@ export default function RaceRoom({
         <div className="flex justify-between items-center gap-3">
           <span className="text-emerald-400 text-sm">{raceLabel}</span>
           <div className="flex items-center gap-3">
+            {isHost && (
+              <a href={`/game/${game.code}/tv`} target="_blank" rel="noopener" className="text-xs font-semibold text-white bg-white/15 hover:bg-white/25 rounded-full px-3 py-1">
+                📺 TV
+              </a>
+            )}
             <button
               onClick={() => setShowLeaderboard(true)}
               className="text-xs font-semibold text-emerald-950 bg-amber-400 hover:bg-amber-300 rounded-full px-3 py-1"
