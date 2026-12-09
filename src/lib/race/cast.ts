@@ -64,10 +64,10 @@ export const CAST: CastMember[] = [
     joke: "Can't help dancing out in front. Light on her feet, short on breath.", runningStyle: "front-runner", stamina: "sprinter" },
 ]
 
-export type HorseArt = { run: string; portrait: string; cloth: string | null }
+export type HorseArt = { run: string; portrait: string; cloth: string | null; clothCentre: { x: number; y: number } | null }
 
 const ART: Record<string, HorseArt> = Object.fromEntries(
-  artManifest.horses.map((h) => [h.slug, { run: h.run, portrait: h.portrait, cloth: h.cloth }]),
+  artManifest.horses.map((h) => [h.slug, { run: h.run, portrait: h.portrait, cloth: h.cloth, clothCentre: h.clothCentre }]),
 )
 const BY_NAME: Record<string, CastMember> = Object.fromEntries(CAST.map((c) => [c.name, c]))
 
@@ -99,4 +99,12 @@ export function castStats(rand: Rng, members: CastMember[]): Omit<StableHorseSta
     ability: rand(),
     consistency: 0.75 + rand() * 0.5,
   }))
+}
+
+// Every image a set of horses needs, for preloading before the race starts
+export function artUrls(names: string[]): string[] {
+  return names.flatMap((name) => {
+    const art = artFor(name)
+    return art ? [art.run, art.portrait, ...(art.cloth ? [art.cloth] : [])] : []
+  })
 }

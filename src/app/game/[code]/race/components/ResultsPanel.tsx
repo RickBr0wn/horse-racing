@@ -1,5 +1,6 @@
 import { formatMoney } from "@/lib/format"
 import { BAILOUT_AMOUNT } from "@/lib/race/settlement"
+import HorsePortrait from "./HorsePortrait"
 
 type HorseFinish = { position: number; horseId: string; horseName: string; colour: string }
 type ResultSummary = {
@@ -71,7 +72,7 @@ export default function ResultsPanel({
               <span className={`text-sm w-7 flex-shrink-0 ${h.position <= 3 ? "text-amber-400 font-semibold" : "text-white/30"}`}>
                 {ordinal(h.position)}
               </span>
-              <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: h.colour }} />
+              <HorsePortrait name={h.horseName} colour={h.colour} size={h.position === 1 ? 44 : 32} />
               <span className={`text-sm flex-1 ${h.position === 1 ? "text-white font-semibold" : "text-white/70"}`}>
                 {h.horseName}
               </span>

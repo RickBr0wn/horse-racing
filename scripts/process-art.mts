@@ -84,9 +84,18 @@ async function writeWebp(img: Raw, file: string) {
 
 // White cloth, transparent elsewhere, with the cloth's own shading kept in the
 // alpha-weighted brightness so a recolour keeps the hard shadow tone
-function clothImage(img: Raw): Raw | null {
+function clothImage(img: Raw): { image: Raw; centre: { x: number; y: number } } | null {
   const mask = clothMask(img.data, img.width, img.height)
   if (!mask) return null
+  // Centre of the cloth, as a share of the canvas, for placing the lane number
+  let sx = 0, sy = 0, n = 0
+  for (let i = 0; i < mask.data.length; i++) {
+    if (!mask.data[i]) continue
+    sx += i % img.width
+    sy += Math.floor(i / img.width)
+    n++
+  }
+  const centre = { x: Math.round((sx / n / img.width) * 1000) / 1000, y: Math.round((sy / n / img.height) * 1000) / 1000 }
   const soft = softAlpha(mask)
   const out = new Uint8Array(img.width * img.height * 4)
   // Brightness of the cloth relative to its brightest flat tone
@@ -99,7 +108,7 @@ function clothImage(img: Raw): Raw | null {
     out[i * 4 + 2] = shade
     out[i * 4 + 3] = Math.min(soft[i], img.data[i * 4 + 3])
   }
-  return { data: out, width: img.width, height: img.height }
+  return { image: { data: out, width: img.width, height: img.height }, centre }
 }
 
 // Every horse on the UI's dark green, run pose with its cloth recoloured, then portrait
@@ -128,7 +137,7 @@ async function writePreview(horses: ArtEntry[]) {
     .toFile(PREVIEW)
 }
 
-export type ArtEntry = { slug: string; run: string; portrait: string; cloth: string | null }
+export type ArtEntry = { slug: string; run: string; portrait: string; cloth: string | null; clothCentre: { x: number; y: number } | null }
 
 async function main() {
   const files = readdirSync(SOURCE)
@@ -151,7 +160,7 @@ async function main() {
       const portraitImg = await toCanvas(cleanSticker(await readRaw(portrait)), "portrait")
       await writeWebp(portraitImg, path.join(STAGING, `${slug}-portrait.webp`))
       const cloth = clothImage(runImg)
-      if (cloth) await writeWebp(cloth, path.join(STAGING, `${slug}-cloth.webp`))
+      if (cloth) await writeWebp(cloth.image, path.join(STAGING, `${slug}-cloth.webp`))
       else console.warn(`${slug}: no saddle cloth found, lane colour won't show`)
 
       manifest.push({
@@ -159,6 +168,7 @@ async function main() {
         run: `/art/stable/${slug}-run.webp`,
         portrait: `/art/stable/${slug}-portrait.webp`,
         cloth: cloth ? `/art/stable/${slug}-cloth.webp` : null,
+        clothCentre: cloth?.centre ?? null,
       })
       console.log(`✓ ${slug}${cloth ? "" : " (no cloth)"}`)
     } catch (err) {

@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format"
 import { MIN_STAKE, type PublicHorse } from "@/lib/race/settlement"
 import { conditionsLine, describeHorse, type Fit } from "@/lib/race/card"
 import type { Conditions } from "@/lib/race/stable"
+import HorsePortrait from "./HorsePortrait"
 
 const FIT_CLASS: Record<Fit, string> = { suits: "text-emerald-300", neutral: "text-white/50", against: "text-rose-300/80" }
 
@@ -52,11 +53,18 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
         {myBet.passed ? (
           <p className="text-white font-semibold">You&apos;re sitting this one out</p>
         ) : (
+          <>
+          {horse && (
+            <span className="flex justify-center">
+              <HorsePortrait name={horse.name} colour={horse.colour} size={72} />
+            </span>
+          )}
           <p className="text-white font-semibold">
             {formatMoney(myBet.stake)} each-way on{" "}
             <span style={{ color: horse?.colour }}>{horse?.name}</span>{" "}
             <span className="text-amber-400">{horse?.odds}</span>
           </p>
+          </>
         )}
         <p className="text-emerald-500 text-xs">Waiting for all players... You can change your mind until betting closes.</p>
         {error && <p className="text-sm text-red-300">{error}</p>}
@@ -113,7 +121,7 @@ export default function BettingPanel({ raceId, horses, conditions, playerBalance
                 : "border-white/10 bg-white/5 hover:bg-white/10"
             }`}
           >
-            <span className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: horse.colour }} />
+            <HorsePortrait name={horse.name} colour={horse.colour} size={48} />
             <span className="flex-1 min-w-0">
               <span className="text-white font-medium block">{horse.name}</span>
               {card && (

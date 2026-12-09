@@ -25,3 +25,10 @@ export function lookFor(horse: { id: string; colour: string }, number: number): 
   const [fur, mane] = FURS[h % FURS.length]
   return { vest: horse.colour, shorts: SHORTS[(h >>> 8) % SHORTS.length], fur, mane, number }
 }
+
+// Dark text on light lane colours, white on dark ones (for the saddle number)
+export function textOn(hex: string) {
+  const n = parseInt(hex.replace("#", ""), 16)
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  return 0.299 * r + 0.587 * g + 0.114 * b > 160 ? "#111827" : "#ffffff"
+}

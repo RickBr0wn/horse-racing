@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import manifest from "./art-manifest.json"
-import { CAST, artFor, castMember, castStats, drawCast, hasArt } from "./cast"
+import { CAST, artFor, artUrls, castMember, castStats, drawCast, hasArt } from "./cast"
 import { createRng } from "./rng"
 import { simulateStableRace, stableHistory } from "./simulate"
 import { RUNNING_STYLES, STABLE_SIZE, STAMINAS } from "./stable"
@@ -46,6 +46,14 @@ describe("the cast", () => {
     const withArt = CAST.find(hasArt)
     if (withArt) expect(artFor(withArt.name)?.run).toMatch(/\.webp$/)
   })
+})
+
+it("lists every image a Field needs for preloading, skipping characters without art", () => {
+  const withArt = CAST.find(hasArt)
+  const without = CAST.find((c) => !hasArt(c))
+  const urls = artUrls([withArt?.name, without?.name, "Dark Storm"].filter((n): n is string => !!n))
+  expect(urls.length).toBe(withArt ? (artFor(withArt.name)!.cloth ? 3 : 2) : 0)
+  for (const u of urls) expect(u).toMatch(/^\/art\/stable\/.+\.webp$/)
 })
 
 describe("drawing tonight's Stable", () => {

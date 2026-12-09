@@ -36,6 +36,7 @@ Suggested loop prompt:
 _(newest last)_
 - 2026-12-09, #12: CI workflow, coverage, server action tests, Playwright setup.
 - 2026-12-09, #13: art pipeline (`pnpm art`) and approved horses 1 to 12.
+- 2026-12-09, #14: fixed cast of 20 characters (ADR 0003).
 
 ---
 
@@ -57,11 +58,11 @@ _(newest last)_
 - [x] Tests: draw size, no duplicates, fixed stats stay fixed across Games, balance targets still hold.
 
 ## C. Art in the race and the betting screen (milestone 7)
-- [ ] Running images replace the SVG runners in the chase cam, with the saddle cloth recoloured to each lane colour.
-- [ ] Expressions (tired, pushing, joy) drawn in code on top of the art, tied to the race script.
-- [ ] Portraits on the betting list, results and leaderboard where horses appear.
-- [ ] Performance: images preloaded before the race starts, no jank on a mid-range phone (check with CPU throttling).
-- [ ] Close out milestone 7 in ROADMAP.md.
+- [x] Running images replace the SVG runners in the chase cam, with the saddle cloth recoloured to each lane colour.
+- [x] Expressions (tired, pushing, joy) drawn in code on top of the art, tied to the race script.
+- [x] Portraits on the betting list, results and leaderboard where horses appear.
+- [x] Performance: images preloaded before the race starts, no jank on a mid-range phone (check with CPU throttling).
+- [x] Close out milestone 7 in ROADMAP.md.
 
 ## D. Betting card deck (milestone 6)
 - [ ] **Default: variant B (list plus card)**, with C's idea of odds always visible in the list. Reason: fastest to scan for tired Players at a party, and the list is already the fast path. If Rich has given a verdict on #11 by now, build that instead.

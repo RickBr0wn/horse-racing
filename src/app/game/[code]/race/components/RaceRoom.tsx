@@ -18,6 +18,9 @@ import {
   BAILOUT_AMOUNT, finalStandings, type HorseFinish, type PublicHorse, type ResultSummary, type Standing,
 } from "@/lib/race/settlement"
 import type { Conditions } from "@/lib/race/stable"
+import HorsePortrait from "./HorsePortrait"
+import { artUrls } from "@/lib/race/cast"
+import { usePreloadImages } from "@/lib/hooks/usePreloadImages"
 
 type HorsePublic = PublicHorse
 type BetSummary = {
@@ -67,6 +70,8 @@ export default function RaceRoom({
     return "waiting"
   })
   const [race, setRace] = useState<RaceData | null>(initialRace)
+  // Fetch the Field's art while betting is open, so the race starts with it loaded
+  usePreloadImages(artUrls(race?.horses.map((h) => h.name) ?? []))
   const [bettedIds, setBettedIds] = useState<Set<string>>(new Set(initialBettedIds))
   const [betSummaries, setBetSummaries] = useState<BetSummary[] | null>(initialBetSummaries)
   const [runningRace, setRunningRace] = useState<RunningRace | null>(initialRunningRace)
@@ -330,7 +335,8 @@ export default function RaceRoom({
                   {s.passed ? (
                     <span className="text-white/40 text-sm">Passed</span>
                   ) : (
-                    <span className="text-right text-sm">
+                    <span className="text-right text-sm flex items-center gap-2">
+                      <HorsePortrait name={s.horseName} colour={race.horses.find((h) => h.id === s.horseId)?.colour ?? "#64748b"} size={28} />
                       <span className="text-white font-medium">{s.horseName}</span>
                       <span className="text-emerald-400"> {s.horseOdds}</span>
                       <span className="text-amber-400 font-semibold"> {formatMoney(s.stake)}</span>
@@ -396,9 +402,7 @@ export default function RaceRoom({
                     <p className="text-white/50 text-sm">You passed this race</p>
                   ) : (
                     <>
-                      {horseColour && (
-                        <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: horseColour }} />
-                      )}
+                      {horseColour && <HorsePortrait name={myBet.horseName} colour={horseColour} size={36} />}
                       <span className="text-white text-sm font-medium flex-1">{myBet.horseName}</span>
                       <span className="text-emerald-400 text-sm">{myBet.horseOdds}</span>
                       <span className="text-amber-400 text-sm font-semibold">{formatMoney(myBet.stake)}</span>
