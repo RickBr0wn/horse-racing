@@ -8,7 +8,7 @@ import { createRng, between } from "./rng"
 import { getScript, FALLBACK_SCRIPT } from "./scripts"
 
 export const KEYFRAMES = [0, 0.12, 0.3, 0.5, 0.7, 0.85, 0.95, 1]
-export const RACE_SECONDS = 22 // real seconds per race unit at normal speed
+export const RACE_SECONDS = 32 // real seconds per race unit at normal speed (22 felt short in play-testing)
 export const COUNTDOWN_MS = 3200
 const DT = 1 / 600 // sample spacing in race units
 const PULL_UP_DECEL = 7 // how quickly horses slow after crossing the line

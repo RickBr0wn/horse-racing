@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
-  buildRacePlan, distanceAt, speedAt, stateAt, playbackRate, raceTimeAfter, COUNTDOWN_MS, type RacePlan,
+  buildRacePlan, distanceAt, speedAt, stateAt, playbackRate, raceTimeAfter, COUNTDOWN_MS, RACE_SECONDS, type RacePlan,
 } from "./race-plan"
 import { SCRIPTS, pickScript } from "./scripts"
 import { buildCommentary, yourHorseCommentary } from "./commentary"
@@ -119,7 +119,8 @@ describe("timing", () => {
   it("a late joiner lands at the right point in the race", () => {
     const p = plan("comeback", 5)
     expect(raceTimeAfter(p, COUNTDOWN_MS - 500)).toBe(0)
-    expect(raceTimeAfter(p, COUNTDOWN_MS + 11_000)).toBeCloseTo(0.5, 2)
+    // Halfway through the race at normal speed
+    expect(raceTimeAfter(p, COUNTDOWN_MS + RACE_SECONDS * 500)).toBeCloseTo(0.5, 2)
     expect(raceTimeAfter(p, 120_000)).toBe(p.tEnd)
   })
 })
