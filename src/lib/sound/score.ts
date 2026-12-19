@@ -31,6 +31,16 @@ export function crowdExcitement(plan: RacePlan, t: number): number {
   return clamp(build + tight + slowMo)
 }
 
+// How loud each recording plays for a given excitement (0..1). Soft cheering
+// carries the build; strong cheering takes over towards the line, while the
+// soft layer eases back so the two don't just pile up.
+export function crowdMix(excitement: number): { soft: number; strong: number } {
+  const x = clamp(excitement)
+  const soft = 0.7 * Math.min(1, x / 0.45) * (1 - 0.4 * smoothstep(0.5, 1, x))
+  const strong = 0.85 * smoothstep(0.4, 1, x)
+  return { soft, strong }
+}
+
 // Gallop strides per second for the field, slowed by slow motion, and fading
 // to nothing as the horses pull up after the line.
 export function hoofRate(plan: RacePlan, t: number): number {

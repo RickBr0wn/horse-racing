@@ -37,6 +37,16 @@ export default async function HomePage() {
         <Link href="/tv" className={`${ui.link} mt-4 inline-flex min-h-11 items-center text-sm`}>
           📺 Setting up the TV? Open the TV screen
         </Link>
+        <p className="mt-6 text-xs text-emerald-400">
+          Crowd sounds by{" "}
+          <a href="https://opengameart.org/content/free-crowd-cheering-sounds" className="underline">
+            Gregor Quendel
+          </a>
+          ,{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/" className="underline">
+            CC BY 4.0
+          </a>
+        </p>
       </div>
     </main>
   )

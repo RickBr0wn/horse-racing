@@ -1,12 +1,14 @@
-// Every sound in the game, made from oscillators and noise with the Web Audio
-// API: no audio files to source, license or download. Each one-off sound is a
+// The game's one-off sounds and hooves, made from oscillators and noise with
+// the Web Audio API: no audio files to source, license or download. The crowd
+// is the exception: synthesised noise sounded like static, so it's a real
+// recording (see crowd.ts). Each one-off sound is a
 // function of (context, destination, start time) and returns its length, so
 // the same code plays live on the TV or renders offline in a test.
 //
 // To swap one for a real recording later, replace its entry in SFX with a
 // function that plays an AudioBuffer: nothing else needs to change.
 
-export type Sfx = "pip" | "bell" | "finish" | "ching" | "ding" | "fanfare"
+export type Sfx = "pip" | "bell" | "ching" | "ding" | "fanfare"
 
 type Synth = (ctx: BaseAudioContext, out: AudioNode, at: number) => number
 
@@ -79,25 +81,6 @@ export const SFX: Record<Sfx, Synth> = {
   bell: (ctx, out, at) => {
     for (let i = 0; i < 10; i++) bellStrike(ctx, out, at + i * 0.085, 1250, 0.28, 0.35)
     return 10 * 0.085 + 0.4
-  },
-
-  // The line: a burst of cheering on top of the crowd's own roar
-  finish: (ctx, out, at) => {
-    const src = ctx.createBufferSource()
-    src.buffer = noiseBuffer(ctx)
-    src.loop = true
-    const hp = ctx.createBiquadFilter()
-    hp.type = "bandpass"
-    hp.frequency.value = 1400
-    hp.Q.value = 0.5
-    const g = ctx.createGain()
-    g.gain.setValueAtTime(0.0001, at)
-    g.gain.exponentialRampToValueAtTime(0.55, at + 0.12)
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 3)
-    src.connect(hp).connect(g).connect(out)
-    src.start(at)
-    src.stop(at + 3.1)
-    return 3.1
   },
 
   // A Bet placed: two coins

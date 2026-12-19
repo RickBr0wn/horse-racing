@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { buildRacePlan, advance, type RacePlanInput } from "@/lib/race/race-plan"
-import { crowdExcitement, cuesBetween, hoofRate } from "./score"
+import { crowdExcitement, crowdMix, cuesBetween, hoofRate } from "./score"
 
 const input: RacePlanInput = {
   finishOrder: ["a", "b", "c", "d", "e", "f", "g", "h"],
@@ -45,6 +45,27 @@ describe("crowd excitement", () => {
   it("roars at the line, then fades to silence by the end of the run-on", () => {
     expect(crowdExcitement(plan, 1)).toBe(1)
     expect(crowdExcitement(plan, plan.tEnd)).toBe(0)
+  })
+})
+
+describe("crowd mix", () => {
+  it("is silent at zero excitement", () => {
+    expect(crowdMix(0)).toEqual({ soft: 0, strong: 0 })
+  })
+  it("starts with soft cheering and hands over to strong cheering", () => {
+    const building = crowdMix(0.3)
+    expect(building.soft).toBeGreaterThan(0)
+    expect(building.strong).toBe(0)
+    const roar = crowdMix(1)
+    expect(roar.strong).toBeGreaterThan(roar.soft)
+  })
+  it("gets louder overall as excitement rises", () => {
+    let last = -1
+    for (let x = 0; x <= 1; x += 0.05) {
+      const { soft, strong } = crowdMix(x)
+      expect(soft + strong).toBeGreaterThanOrEqual(last)
+      last = soft + strong
+    }
   })
 })
 

@@ -2,12 +2,13 @@
 // first tap (browsers refuse to make noise before someone touches the page).
 //
 // Three layers:
-//   crowd   a looped bed of filtered noise, heard only over the closing
-//           stages of a Race (crowdExcitement()), silent the rest of the time
+//   crowd   recorded cheering (crowd.ts), heard only over the closing stages
+//           of a Race (crowdExcitement()), silent the rest of the time
 //   hooves  thuds scheduled a little ahead of time at hoofRate()
 //   sfx     one-off sounds from synth.ts (bell, roar, ching, fanfare...)
 // plus the commentator, who reads the race commentary aloud (voice.ts).
-import { GALLOP_BEATS, SFX, hoofHit, noiseBuffer, type Sfx } from "./synth"
+import { Crowd } from "./crowd"
+import { GALLOP_BEATS, SFX, hoofHit, type Sfx } from "./synth"
 import { crowdExcitement, cuesBetween, hoofRate } from "./score"
 import { primeSpeech, speak, stopSpeaking } from "./voice"
 import type { RacePlan } from "@/lib/race/race-plan"
@@ -20,9 +21,7 @@ type Listener = () => void
 class SoundEngine {
   private ctx: AudioContext | null = null
   private master: GainNode | null = null
-  private crowdLow: GainNode | null = null
-  private crowdHigh: GainNode | null = null
-  private crowdFilter: BiquadFilterNode | null = null
+  private crowd: Crowd | null = null
   private hooves: GainNode | null = null
   private nextStride = 0
   private lastT = 0
@@ -103,7 +102,7 @@ class SoundEngine {
     }
     for (const cue of cuesBetween(this.lastT, t)) {
       if (cue === "off") this.play("bell")
-      if (cue === "finish") this.play("finish")
+      if (cue === "finish") this.crowd?.finish()
     }
     this.lastT = t
     this.setCrowd(crowdExcitement(plan, t), 0.25)
@@ -138,14 +137,7 @@ class SoundEngine {
   }
 
   private setCrowd(excitement: number, seconds: number) {
-    const ctx = this.ctx
-    if (!ctx || !this.crowdLow || !this.crowdHigh || !this.crowdFilter) return
-    const now = ctx.currentTime
-    const x = Math.max(0, Math.min(1, excitement))
-    // The low band arrives first; the shouting only as it builds
-    this.crowdLow.gain.setTargetAtTime(0.5 * x, now, seconds / 3)
-    this.crowdHigh.gain.setTargetAtTime(0.45 * x * x * x, now, seconds / 3)
-    this.crowdFilter.frequency.setTargetAtTime(500 + 900 * x, now, seconds / 3)
+    this.crowd?.set(excitement, seconds)
   }
 
   // The context, if sound is on and the browser allows it
@@ -165,54 +157,13 @@ class SoundEngine {
     limiter.ratio.value = 8
     master.connect(limiter).connect(ctx.destination)
 
-    // Crowd: two loops of the same noise, offset so they don't phase, shaped
-    // into a murmur (low band, slowly wobbling) and shouting (higher band).
-    const noise = noiseBuffer(ctx)
-    const low = ctx.createBufferSource()
-    low.buffer = noise
-    low.loop = true
-    const lowFilter = ctx.createBiquadFilter()
-    lowFilter.type = "bandpass"
-    lowFilter.frequency.value = 500
-    lowFilter.Q.value = 0.7
-    const wobble = ctx.createOscillator()
-    const wobbleDepth = ctx.createGain()
-    wobble.frequency.value = 0.35
-    // The level (crowdLow) feeds a wobble stage, so the wobble scales with
-    // the level and a silent crowd is truly silent
-    const crowdLow = ctx.createGain()
-    crowdLow.gain.value = 0
-    const wobbleStage = ctx.createGain()
-    wobbleStage.gain.value = 1
-    wobbleDepth.gain.value = 0.18
-    wobble.connect(wobbleDepth).connect(wobbleStage.gain)
-    low.connect(lowFilter).connect(crowdLow).connect(wobbleStage).connect(master)
-
-    const high = ctx.createBufferSource()
-    high.buffer = noise
-    high.loop = true
-    high.playbackRate.value = 1.13
-    const highFilter = ctx.createBiquadFilter()
-    highFilter.type = "bandpass"
-    highFilter.frequency.value = 1800
-    highFilter.Q.value = 0.9
-    const crowdHigh = ctx.createGain()
-    crowdHigh.gain.value = 0
-    high.connect(highFilter).connect(crowdHigh).connect(master)
-
     const hooves = ctx.createGain()
     hooves.gain.value = 0.9
     hooves.connect(master)
 
-    low.start(0, 0)
-    high.start(0, 0.7)
-    wobble.start()
-
     this.ctx = ctx
     this.master = master
-    this.crowdLow = crowdLow
-    this.crowdHigh = crowdHigh
-    this.crowdFilter = lowFilter
+    this.crowd = new Crowd(ctx, master)
     this.hooves = hooves
     ctx.onstatechange = () => this.emit()
   }
