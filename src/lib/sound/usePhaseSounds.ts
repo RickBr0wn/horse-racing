@@ -10,17 +10,13 @@ export function usePhaseSounds(phase: string) {
   useEffect(() => {
     if (previous.current === phase) return
     previous.current = phase
-    if (phase === "betting-open") {
+    // Whatever the crowd was doing, a new phase starts quiet. The Race itself
+    // brings the crowd back in for the finish.
+    sound.quietCrowd()
+    if (phase === "betting-open" || phase === "betting-closed") {
       sound.play("ding")
-      sound.ambience("murmur")
-    } else if (phase === "betting-closed") {
-      sound.play("ding")
-    } else if (phase === "results") {
-      sound.ambience("murmur")
     } else if (phase === "winner") {
       sound.play("fanfare")
-    } else if (phase === "standings") {
-      sound.ambience("quiet")
     }
   }, [phase])
 }

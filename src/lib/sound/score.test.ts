@@ -23,8 +23,8 @@ describe("crowd excitement", () => {
   const plan = buildRacePlan(input)
   const ts = timeline(plan)
 
-  it("murmurs before the off and stays between 0 and 1", () => {
-    expect(crowdExcitement(plan, 0)).toBeLessThan(0.3)
+  it("is silent before the off and stays between 0 and 1", () => {
+    expect(crowdExcitement(plan, 0)).toBe(0)
     for (const t of ts) {
       const x = crowdExcitement(plan, t)
       expect(x).toBeGreaterThanOrEqual(0)
@@ -38,9 +38,13 @@ describe("crowd excitement", () => {
     expect(Math.min(...late)).toBeGreaterThan(Math.max(...early))
   })
 
-  it("roars at the line, then settles during the run-on", () => {
+  it("is silent through the early part of the Race", () => {
+    for (const t of ts.filter((t) => t < 0.4)) expect(crowdExcitement(plan, t)).toBe(0)
+  })
+
+  it("roars at the line, then fades to silence by the end of the run-on", () => {
     expect(crowdExcitement(plan, 1)).toBe(1)
-    expect(crowdExcitement(plan, plan.tEnd)).toBeLessThan(crowdExcitement(plan, 1))
+    expect(crowdExcitement(plan, plan.tEnd)).toBe(0)
   })
 })
 

@@ -2,7 +2,8 @@
 // first tap (browsers refuse to make noise before someone touches the page).
 //
 // Three layers:
-//   crowd   a looped bed of filtered noise that swells with crowdExcitement()
+//   crowd   a looped bed of filtered noise, heard only over the closing
+//           stages of a Race (crowdExcitement()), silent the rest of the time
 //   hooves  thuds scheduled a little ahead of time at hoofRate()
 //   sfx     one-off sounds from synth.ts (bell, roar, ching, fanfare...)
 // plus the commentator, who reads the race commentary aloud (voice.ts).
@@ -86,10 +87,11 @@ class SoundEngine {
     speak(text, excited)
   }
 
-  // Before and between Races: a murmur, or silence
-  ambience(level: "murmur" | "quiet") {
+  // Fade the crowd out. Between Races the room is silent: a constant bed of
+  // noise wore people out in play-testing.
+  quietCrowd() {
     if (!this.live()) return
-    this.setCrowd(level === "murmur" ? 0.22 : 0, 1.5)
+    this.setCrowd(0, 1.5)
   }
 
   // Called every animation frame during a Race with the race clock
@@ -140,7 +142,7 @@ class SoundEngine {
     if (!ctx || !this.crowdLow || !this.crowdHigh || !this.crowdFilter) return
     const now = ctx.currentTime
     const x = Math.max(0, Math.min(1, excitement))
-    // The murmur is always there; the shouting only arrives as it builds
+    // The low band arrives first; the shouting only as it builds
     this.crowdLow.gain.setTargetAtTime(0.5 * x, now, seconds / 3)
     this.crowdHigh.gain.setTargetAtTime(0.45 * x * x * x, now, seconds / 3)
     this.crowdFilter.frequency.setTargetAtTime(500 + 900 * x, now, seconds / 3)
