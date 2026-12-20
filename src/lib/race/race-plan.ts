@@ -8,7 +8,10 @@ import { createRng, between } from "./rng"
 import { getScript, FALLBACK_SCRIPT } from "./scripts"
 
 export const KEYFRAMES = [0, 0.12, 0.3, 0.5, 0.7, 0.85, 0.95, 1]
-export const RACE_SECONDS = 32 // real seconds per race unit at normal speed (22 felt short in play-testing)
+export const RACE_SECONDS = 32 // real seconds per race unit at normal speed, for a mile (22 felt short in play-testing)
+// The Distance sets how long a Race lasts on screen, so a sprint feels quick
+// and a marathon long: about 38 s, 48 s and 60 s, countdown and slow-mo included.
+const SECONDS_BY_DISTANCE: Record<string, number> = { sprint: 25, mile: RACE_SECONDS, marathon: 40 }
 export const COUNTDOWN_MS = 3200
 const DT = 1 / 600 // sample spacing in race units
 const PULL_UP_DECEL = 7 // how quickly horses slow after crossing the line
@@ -19,6 +22,8 @@ export type RacePlanInput = {
   script: string
   seed: number
   styles?: (string | null)[] // running style by finishing rank, for Stable Races
+  staminas?: (string | null)[] // stamina by finishing rank, for Stable Races
+  distance?: string // today's Distance, for Stable Races
 }
 
 export type RacePlan = RacePlanInput & {
@@ -32,12 +37,26 @@ export function planInputFrom(sim: {
   finishOrder: string[]
   script?: string
   seed?: number
-  horses?: { id: string; runningStyle?: string }[]
+  horses?: { id: string; runningStyle?: string; stamina?: string }[]
+  conditions?: { distance?: string }
 }): RacePlanInput {
   const input: RacePlanInput = { finishOrder: sim.finishOrder, script: sim.script ?? FALLBACK_SCRIPT, seed: sim.seed ?? 1 }
   const styleOf = new Map((sim.horses ?? []).map((h) => [h.id, h.runningStyle ?? null]))
   if ([...styleOf.values()].some(Boolean)) input.styles = sim.finishOrder.map((id) => styleOf.get(id) ?? null)
+  const staminaOf = new Map((sim.horses ?? []).map((h) => [h.id, h.stamina ?? null]))
+  if ([...staminaOf.values()].some(Boolean)) input.staminas = sim.finishOrder.map((id) => staminaOf.get(id) ?? null)
+  if (sim.conditions?.distance) input.distance = sim.conditions.distance
   return input
+}
+
+// Real seconds per race unit for this Race's Distance
+export function raceSeconds(plan: Pick<RacePlanInput, "distance">) {
+  return SECONDS_BY_DISTANCE[plan.distance ?? ""] ?? RACE_SECONDS
+}
+
+// A sprinter asked to run a marathon: the horse that goes off quick and tires
+export function isTiring(stamina: string | null | undefined, distance: string | undefined) {
+  return stamina === "sprinter" && distance === "marathon"
 }
 
 // Early-race shape by running style: front-runners go off fast, closers sit
@@ -45,6 +64,21 @@ export function planInputFrom(sim: {
 const STYLE_SHAPE: Record<string, number[]> = {
   "front-runner": [0.014, 0.02, 0.014, 0.005, 0, 0],
   closer: [-0.014, -0.02, -0.014, -0.005, 0, 0],
+}
+
+// How a horse runs given its Stamina and today's Distance: the visible side of
+// distanceFit in stable.ts. The result is already decided; this only shapes how
+// the Race gets there. Keyed "stamina:distance"; unlisted pairs run evenly.
+const STAMINA_SHAPE: Record<string, number[]> = {
+  // Too far: goes forward early, then runs out of gas
+  "sprinter:marathon": [0.014, 0.032, 0.04, 0.03, 0.01, 0],
+  "sprinter:mile": [0.008, 0.014, 0.012, 0.004, -0.004, 0],
+  // In its element: quick away
+  "sprinter:sprint": [0.012, 0.018, 0.012, 0.005, 0, 0],
+  // Too short: outpaced early, finishing too late to matter
+  "stayer:sprint": [-0.014, -0.026, -0.024, -0.014, -0.004, 0],
+  // In its element: takes time to warm up, then stays on
+  "stayer:marathon": [-0.01, -0.018, -0.016, -0.006, 0.002, 0],
 }
 
 // The front of the field: accelerates out of the stalls, then cruises. front(1) = 1.
@@ -105,8 +139,13 @@ export function buildRacePlan(input: RacePlanInput): RacePlan {
     const shape = style ? STYLE_SHAPE[style] : undefined
     if (shape) offsets[rank] = offsets[rank].map((v, k) => v + shape[k])
   })
+  input.staminas?.forEach((stamina, rank) => {
+    const shape = STAMINA_SHAPE[`${stamina}:${input.distance}`]
+    if (shape) offsets[rank] = offsets[rank].map((v, k) => v + shape[k])
+  })
 
-  const story = script.build({ n, rand, styles: input.styles })
+  const tiring = input.staminas?.map((st) => isTiring(st, input.distance))
+  const story = script.build({ n, rand, styles: input.styles, tiring })
   const intensity = between(rand, 0.85, 1.15)
   for (const [rank, row] of Object.entries(story.offsets)) {
     const r = Number(rank)
@@ -215,7 +254,7 @@ export function playbackRate(plan: RacePlan, t: number) {
 
 // Advance the race clock by some real time, honouring slow motion.
 export function advance(plan: RacePlan, t: number, realSeconds: number) {
-  return Math.min(plan.tEnd, t + (realSeconds / RACE_SECONDS) * playbackRate(plan, t))
+  return Math.min(plan.tEnd, t + (realSeconds / raceSeconds(plan)) * playbackRate(plan, t))
 }
 
 // Where the race should be after `elapsedMs` since the race started (countdown

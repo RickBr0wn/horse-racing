@@ -67,7 +67,8 @@ test("the TV follows a Race: lobby with QR, parade ring, bets, race, results", a
   await tv.waitForTimeout(9000)
   await tv.screenshot({ path: "test-results/tv-race.png" })
 
-  await expect(tv.getByText("Who won what")).toBeVisible({ timeout: 60_000 })
+  // A marathon runs about a minute on screen
+  await expect(tv.getByText("Who won what")).toBeVisible({ timeout: 90_000 })
   // The commentator called the Race, starting with the off
   // (ignoring the silent, empty line the sound button speaks to unlock iOS)
   const said = (await tv.evaluate(() => (window as unknown as { said: string[] }).said)).filter(Boolean)

@@ -33,7 +33,8 @@ test("the race shows the character art with lane-coloured saddle cloths", async 
     await viewer.waitForTimeout(wait)
     await viewer.screenshot({ path: `test-results/race-art-${info.project.name}-${i + 1}.png` })
   }
-  await expect(viewer.getByText("Finish order")).toBeVisible({ timeout: 45_000 })
+  // A marathon runs about a minute on screen
+  await expect(viewer.getByText("Finish order")).toBeVisible({ timeout: 90_000 })
   await viewer.screenshot({ path: `test-results/results-${info.project.name}.png`, fullPage: true })
   // every art image actually loaded
   const broken = await viewer.locator("img[src^='/art/stable/']").evaluateAll((imgs) =>
