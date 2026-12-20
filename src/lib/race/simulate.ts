@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid"
 import { LANE_COLOURS } from "./names"
 import { createRng } from "./rng"
+import { isTiring } from "./race-plan"
 import { pickScriptFor } from "./scripts"
 import { makeConditions, pickField, priceField, runRace, type StableHorseStats } from "./stable"
 import type { Horse, RaceSimulation } from "./types"
@@ -39,7 +40,8 @@ export function simulateStableRace(
   const finishOrder = order.map((id) => runnerId[id])
   const styleByRank = order.map((id) => field.find((h) => h.id === id)!.runningStyle)
   const scriptSeed = Math.floor(rand() * 2 ** 31)
-  const script = pickScriptFor(createRng(scriptSeed), styleByRank).key
+  const tiringByRank = order.map((id) => isTiring(field.find((h) => h.id === id)!.stamina, conditions.distance))
+  const script = pickScriptFor(createRng(scriptSeed), styleByRank, tiringByRank).key
   return { horses, finishOrder, script, seed: scriptSeed, conditions }
 }
 

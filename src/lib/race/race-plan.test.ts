@@ -160,3 +160,80 @@ describe("raceDurationMs", () => {
     expect(raceTimeAfter(p, ms - 1000)).toBeLessThan(p.tEnd)
   })
 })
+
+describe("distance and stamina", () => {
+  const mixed = ["stayer", "all-rounder", "sprinter", "stayer", "all-rounder", "stayer", "sprinter", "sprinter"]
+  const withStamina = (script: string, seed: number, distance: string, staminas = mixed) =>
+    buildRacePlan({ finishOrder: ORDER, script, seed, distance, staminas })
+  const avgRank = (make: (seed: number) => RacePlan, id: string, t: number) =>
+    SEEDS.reduce((sum, seed) => sum + rankAt(make(seed), id, t), 0) / SEEDS.length
+
+  it("a sprint is shorter on screen than a mile, and a marathon longer", async () => {
+    const { raceDurationMs } = await import("./race-plan")
+    const secs = ["sprint", "mile", "marathon"].map((d) => raceDurationMs(withStamina("wire-to-wire", 7, d)) / 1000)
+    expect(secs[0]).toBeGreaterThan(33)
+    expect(secs[0]).toBeLessThan(43)
+    expect(secs[1]).toBeGreaterThan(43)
+    expect(secs[1]).toBeLessThan(53)
+    expect(secs[2]).toBeGreaterThan(55)
+    expect(secs[2]).toBeLessThan(65)
+  })
+
+  it("Races stored without a Distance run at the mile's length", async () => {
+    const { raceDurationMs } = await import("./race-plan")
+    expect(raceDurationMs(plan("wire-to-wire", 7))).toBe(raceDurationMs(withStamina("wire-to-wire", 7, "mile")))
+  })
+
+  it("a sprinter in a marathon runs well early, then tires", () => {
+    // g finishes 7th. Running evenly it sits near the back throughout.
+    const even = avgRank(
+      (seed) => withStamina("wire-to-wire", seed, "marathon", mixed.map((s, i) => (i === 6 ? "all-rounder" : s))), "g", 0.45)
+    const tiring = avgRank((seed) => withStamina("wire-to-wire", seed, "marathon"), "g", 0.45)
+    expect(tiring).toBeLessThan(even - 1.5)
+  })
+
+  it("a stayer in a sprint is outpaced early", () => {
+    // f finishes 6th
+    const even = avgRank(
+      (seed) => withStamina("wire-to-wire", seed, "sprint", mixed.map((s, i) => (i === 5 ? "all-rounder" : s))), "f", 0.3)
+    const outpaced = avgRank((seed) => withStamina("wire-to-wire", seed, "sprint"), "f", 0.3)
+    expect(outpaced).toBeGreaterThan(even + 0.5)
+  })
+
+  it("never changes the result, and no horse stops dead, on any script or Distance", () => {
+    for (const script of SCRIPTS) {
+      for (const distance of ["sprint", "mile", "marathon"]) {
+        for (const seed of SEEDS.slice(0, 10)) {
+          const p = withStamina(script.key, seed, distance)
+          for (let r = 1; r < ORDER.length; r++) {
+            expect(p.finishTime[ORDER[r]]).toBeGreaterThan(p.finishTime[ORDER[r - 1]])
+          }
+          for (const id of ORDER) {
+            for (let t = 0.15; t < 1; t += 0.02) expect(speedAt(p, id, t)).toBeGreaterThan(0.25)
+          }
+        }
+      }
+    }
+  })
+
+  it("the commentator says when a sprinter has run out of stamina", () => {
+    const said = SEEDS.flatMap((seed) => buildCommentary(withStamina("leader-fades", seed, "marathon"), NAMES).map((l) => l.text))
+    expect(said.some((text) => /sprinter|stamina/.test(text))).toBe(true)
+    expect(said.some((text) => text.includes("marathon"))).toBe(true)
+  })
+})
+
+describe("planInputFrom", () => {
+  it("carries each runner's stamina, by finishing rank, and today's Distance", async () => {
+    const { planInputFrom } = await import("./race-plan")
+    const input = planInputFrom({
+      finishOrder: ["y", "x"],
+      script: "wire-to-wire",
+      seed: 1,
+      horses: [{ id: "x", stamina: "stayer" }, { id: "y", stamina: "sprinter" }],
+      conditions: { distance: "marathon" },
+    })
+    expect(input.staminas).toEqual(["sprinter", "stayer"])
+    expect(input.distance).toBe("marathon")
+  })
+})

@@ -12,7 +12,8 @@ import { between, pickWith, type Rng } from "./rng"
 
 // styles: each runner's running style by finishing rank, when the Race came
 // from the Stable. Lets the story match the card (front-runners lead and fade).
-export type ScriptContext = { n: number; rand: Rng; styles?: (string | null)[] }
+// tiring: by finishing rank, a sprinter running a marathon (see race-plan.ts).
+export type ScriptContext = { n: number; rand: Rng; styles?: (string | null)[]; tiring?: boolean[] }
 
 export type ScriptResult = {
   // finishing rank (0 = winner) -> offsets at the six keyframes
@@ -29,13 +30,14 @@ export type RaceScript = {
 }
 
 // Rank of an "also-ran" chosen at random from the back half of the finish order
-// Prefers a front-runner, so the horse that leads early and fades is one the
-// card said would go off fast.
-const backHalfRank = ({ n, rand, styles }: ScriptContext) => {
+// Prefers a sprinter running a marathon, then a front-runner, so the horse that
+// leads early and fades is one the card said would.
+const backHalfRank = ({ n, rand, styles, tiring }: ScriptContext) => {
   const r = rand()
-  const front = styles
-    ? Array.from({ length: n }, (_, i) => i).filter((i) => i >= Math.ceil(n / 2) && styles[i] === "front-runner")
-    : []
+  const backHalf = Array.from({ length: n }, (_, i) => i).filter((i) => i >= Math.ceil(n / 2))
+  const tired = backHalf.filter((i) => tiring?.[i])
+  if (tired.length > 0) return tired[Math.floor(r * tired.length)]
+  const front = styles ? backHalf.filter((i) => styles[i] === "front-runner") : []
   if (front.length > 0) return front[Math.floor(r * front.length)]
   return Math.floor(Math.ceil(n / 2) + r * (n - Math.ceil(n / 2)))
 }
@@ -209,10 +211,10 @@ const WINNER_STYLE_WEIGHTS: Record<string, Record<string, number>> = {
   "front-runner": { "wire-to-wire": 3, "holds-on": 2.5, "comeback-fails": 2, comeback: 0.2, "slow-start": 0.2, "caught-on-the-line": 0.3 },
 }
 
-// Picks a script that fits the card. styles is by finishing rank.
-export function pickScriptFor(rand: Rng, styles: (string | null)[]): RaceScript {
+// Picks a script that fits the card. styles and tiring are by finishing rank.
+export function pickScriptFor(rand: Rng, styles: (string | null)[], tiring: boolean[] = []): RaceScript {
   const n = styles.length
-  const hasLateFader = styles.some((st, i) => i >= Math.ceil(n / 2) && st === "front-runner")
+  const hasLateFader = styles.some((st, i) => i >= Math.ceil(n / 2) && (st === "front-runner" || tiring[i]))
   const weightOf = (s: RaceScript) => {
     let w = s.weight * (WINNER_STYLE_WEIGHTS[styles[0] ?? ""]?.[s.key] ?? 1)
     if (s.key === "caught-on-the-line" && styles[1] === "front-runner") w *= 2

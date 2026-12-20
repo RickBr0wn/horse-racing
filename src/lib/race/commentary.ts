@@ -18,8 +18,19 @@ export function buildCommentary(plan: RacePlan, names: Record<string, string>): 
   const pick = <T,>(items: readonly T[]) => pickWith(rand, items)
   const name = (id: string) => names[id] ?? "?"
   const winner = plan.finishOrder[0]
+  // Stamina by horse id, so a fader or a stayer can be called for what it is
+  const stamina = (id: string) => plan.staminas?.[plan.finishOrder.indexOf(id)] ?? null
+  const off = pick(["AND THEY'RE OFF!", "THE STALLS FLY OPEN!", "THEY'RE AWAY!"])
   const lines: CommentaryLine[] = [
-    { time: 0, text: pick(["AND THEY'RE OFF!", "THE STALLS FLY OPEN!", "THEY'RE AWAY!"]), tone: "big" },
+    {
+      time: 0,
+      text: plan.distance === "sprint"
+        ? `${off} A sprint, so no hanging about!`
+        : plan.distance === "marathon"
+          ? `${off} A long way to go in this marathon.`
+          : off,
+      tone: "big",
+    },
   ]
 
   let t = 0
@@ -72,13 +83,21 @@ export function buildCommentary(plan: RacePlan, names: Record<string, string>): 
     const mover = states.find((h) => h.gained >= 2 && t > 0.3 && t - (lastMention[h.id] ?? -1) > 0.25)
     if (mover) {
       lastMention[mover.id] = t
-      say(pick([`${name(mover.id)} is FLYING on the outside!`, `Look at ${name(mover.id)} go!`, `${name(mover.id)} making a big move!`]))
+      say(
+        stamina(mover.id) === "stayer" && plan.distance === "marathon"
+          ? pick([`${name(mover.id)} is staying on strongly. A real stayer!`, `The trip's playing to ${name(mover.id)}'s strengths!`])
+          : pick([`${name(mover.id)} is FLYING on the outside!`, `Look at ${name(mover.id)} go!`, `${name(mover.id)} making a big move!`]),
+      )
       continue
     }
     const fader = states.find((h) => h.gained <= -2 && h.rank >= 2 && t > 0.6 && t - (lastMention[h.id] ?? -1) > 0.3)
     if (fader) {
       lastMention[fader.id] = t
-      say(pick([`${name(fader.id)} is running out of puff!`, `${name(fader.id)} is going backwards!`]))
+      say(
+        stamina(fader.id) === "sprinter" && plan.distance !== "sprint"
+          ? pick([`${name(fader.id)} is out of gas. Too far for a sprinter!`, `${name(fader.id)} has run out of stamina!`])
+          : pick([`${name(fader.id)} is running out of puff!`, `${name(fader.id)} is going backwards!`]),
+      )
     }
   }
 

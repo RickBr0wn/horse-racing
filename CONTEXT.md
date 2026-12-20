@@ -45,7 +45,7 @@ The set of horses in a Race, always 8 runners, drawn from the Stable. Horses tha
 ## Conditions
 What a Race is run on, shown on the card while the Betting Window is open:
 - **Going:** the ground, one of firm, good, soft or heavy. Every horse has a preferred Going and runs worse the further the ground is from it.
-- **Distance:** sprint, mile or marathon. Sprinters like sprints, stayers like marathons, all-rounders don't mind.
+- **Distance:** sprint, mile or marathon. Sprinters like sprints, stayers like marathons, all-rounders don't mind. The Distance also sets how long the Race lasts on screen (about 38 s, 48 s or 60 s), and horses visibly run to their Stamina: a sprinter in a marathon goes off quick and tires, a stayer in a sprint is outpaced early. This only shapes how the Race unfolds; the result is decided first.
 
 ## Running Style
 How a horse likes to run: front-runner (goes off fast), sits handy (mid-pack), or comes from behind (a closer). Style does not change how good a horse is. It changes how the Race looks: closers tend to win from behind, and front-runners lead early and sometimes fade.
